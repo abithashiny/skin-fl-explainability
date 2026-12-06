@@ -1,0 +1,370 @@
+{
+  "summary": {
+    "config": "configs/default.yaml",
+    "full_run": true,
+    "n_pass": 19,
+    "n_warn": 6,
+    "n_fail": 0
+  },
+  "checks": [
+    {
+      "check": "raw ground truth",
+      "status": "PASS",
+      "detail": "25331 rows, classes {'MEL': 4522, 'NV': 12875, 'BCC': 3323, 'AK': 867, 'BKL': 2624, 'DF': 239, 'VASC': 253, 'SCC': 628}, rows with no class 0, one-hot valid True"
+    },
+    {
+      "check": "image files present",
+      "status": "PASS",
+      "detail": "25331 image files, 0 ground-truth rows without a file"
+    },
+    {
+      "check": "metadata",
+      "status": "PASS",
+      "detail": "25331 rows; missing fraction per column {'age_approx': 0.017, 'anatom_site_general': 0.104, 'lesion_id': 0.082, 'sex': 0.015} (metadata is NOT complete; lesion_id missing means group = single image)"
+    },
+    {
+      "check": "binary label mapping (independent recompute)",
+      "status": "PASS",
+      "detail": "24464 records; mismatches vs MEL/BCC/SCC=1, NV/BKL/DF/VASC=0: 0; class8 in records ['BCC', 'BKL', 'DF', 'MEL', 'NV', 'SCC', 'VASC']"
+    },
+    {
+      "check": "AK excluded",
+      "status": "PASS",
+      "detail": "AK in ground truth 867; AK in records 0; excluded overall 867"
+    },
+    {
+      "check": "class counts after filtering",
+      "status": "PASS",
+      "detail": "malignant 8473, benign 15991, BCC=3323, BKL=2624, DF=239, MEL=4522, NV=12875, SCC=628, VASC=253"
+    },
+    {
+      "check": "image decoding (random sample)",
+      "status": "PASS",
+      "detail": "500 images fully decoded, 0 failed []"
+    },
+    {
+      "check": "source inference agreement",
+      "status": "PASS",
+      "detail": "prefix vs size agree on 1.0000 of 21561 images with a prefix. 11.9% of images get 'MSK' only by elimination (no lesion_id prefix, size is neither 600x450 nor 1024x1024)"
+    },
+    {
+      "check": "provenance is inferred, not verified",
+      "status": "WARN",
+      "detail": "S1/S2/S3 are source-dataset partitions inferred from lesion_id prefix and image size. They are NOT verified hospitals; MSK is a residual group."
+    },
+    {
+      "check": "cache aligned with records",
+      "status": "PASS",
+      "detail": "cache (24464, 224, 224, 3), records 24464"
+    },
+    {
+      "check": "exact duplicates (md5 of cached pixels)",
+      "status": "PASS",
+      "detail": "42 later-duplicates flagged and removed from the site pool in Module 4"
+    },
+    {
+      "check": "cache pixel sanity",
+      "status": "PASS",
+      "detail": "dtype uint8, first 200 images finite"
+    },
+    {
+      "check": "site counts vs earlier recorded counts",
+      "status": "PASS",
+      "detail": "all six sites match the reference table"
+    },
+    {
+      "check": "split integrity (all seeds)",
+      "status": "PASS",
+      "detail": "5 seeds checked: no leakage found"
+    },
+    {
+      "check": "identical-pixel images across the pool",
+      "status": "PASS",
+      "detail": "0 md5 values shared by more than one member (duplicates are removed upstream, so this should be 0)"
+    },
+    {
+      "check": "S6 is a copy of S1",
+      "status": "WARN",
+      "detail": "S6 images are the same lesions as S1 (identical split). S1 and S6 results are NOT independent samples; do not pool them in statistics."
+    },
+    {
+      "check": "S4/S5 construction",
+      "status": "WARN",
+      "detail": "S4 and S5 are carved from S2 by AGE RANGE and a target malignant prior on lesion groups, then removed from S2. They therefore differ from S2 in age, class prior AND lesion-type mix (see s2_s4_s5_comparison): this is a composite shift, not a pure class-prior shift. Achieved group-level priors: S4 target 0.15 achieved 0.150, S5 target 0.6 achieved 0.601"
+    },
+    {
+      "check": "S4/S5 acquisition characteristics",
+      "status": "PASS",
+      "detail": "image sizes in S2/S4/S5: [[1024, 1024]] (same source, so same size/crop style)"
+    },
+    {
+      "check": "masks: correspondence",
+      "status": "PASS",
+      "detail": "772 ISIC-2018 masks matched ISIC-2019 images by identical image id; stored-mask size mismatches: 0; empty after preprocessing: 0. Id + size agreement is supporting evidence only; see the spot-check figure for visual confirmation"
+    },
+    {
+      "check": "masks: lesion plausibility",
+      "status": "PASS",
+      "detail": "median mask area 0.340 of the cached image, median centroid distance from centre 0.050 of image size (lesions are normally near the centre)"
+    },
+    {
+      "check": "masks: coverage",
+      "status": "WARN",
+      "detail": "772 of 24464 images (3.2%) have an expert mask; by site/split: S3-test: 136; S3-train: 525; S3-val: 111"
+    },
+    {
+      "check": "masks: label/source confound",
+      "status": "WARN",
+      "detail": "masked images by class: {'NV': 608, 'MEL': 164}; all masks are in site(s) ['S3']. A localization loss or metric from these is confounded with source and label; report separately and do not generalize to S1/S2."
+    },
+    {
+      "check": "S6 label-artifact association (recomputed, bug-fixed)",
+      "status": "PASS",
+      "detail": "kind=ruler; P(artifact|malignant)=0.805 (target 0.8), P(artifact|benign)=0.203 (target 0.2); n=1824+8059. (The earlier results/module5/correlation.json reported P(benign)=NaN because of a bug; the artifact assignment itself was unaffected.)"
+    },
+    {
+      "check": "S6 artifact is actually drawn",
+      "status": "PASS",
+      "detail": "checked 100 planted images: pixels changed in all; artifact covers a median 0.076 of the image (max 0.076)"
+    },
+    {
+      "check": "S6 artifact: shortcut only",
+      "status": "WARN",
+      "detail": "Stage-6 design (positions, moved/removed/reversed conditions, recorded metadata) is still to be built; current ruler artifact is the original Module 5 implementation."
+    }
+  ],
+  "tables": {
+    "class_counts_after_filtering": [
+      {
+        "class8": "BCC",
+        "label": 1,
+        "n": 3323
+      },
+      {
+        "class8": "BKL",
+        "label": 0,
+        "n": 2624
+      },
+      {
+        "class8": "DF",
+        "label": 0,
+        "n": 239
+      },
+      {
+        "class8": "MEL",
+        "label": 1,
+        "n": 4522
+      },
+      {
+        "class8": "NV",
+        "label": 0,
+        "n": 12875
+      },
+      {
+        "class8": "SCC",
+        "label": 1,
+        "n": 628
+      },
+      {
+        "class8": "VASC",
+        "label": 0,
+        "n": 253
+      }
+    ],
+    "provenance_rules": [
+      {
+        "provenance": "BCN",
+        "provenance_rule": "image_size",
+        "n": 1
+      },
+      {
+        "provenance": "BCN",
+        "provenance_rule": "lesion_id_prefix",
+        "n": 11676
+      },
+      {
+        "provenance": "HAM",
+        "provenance_rule": "lesion_id_prefix",
+        "n": 9885
+      },
+      {
+        "provenance": "MSK",
+        "provenance_rule": "default_other",
+        "n": 2902
+      }
+    ],
+    "site_counts_seed0": [
+      {
+        "site": "S1",
+        "type": "real",
+        "images": 9883,
+        "groups": 7382,
+        "malignant_frac": 0.1846,
+        "train": 6941,
+        "val": 1455,
+        "test": 1487,
+        "mal_train": 1288,
+        "mal_val": 269,
+        "mal_test": 267,
+        "matches_brief_reference": true
+      },
+      {
+        "site": "S2",
+        "type": "real",
+        "images": 8918,
+        "groups": 2538,
+        "malignant_frac": 0.5542,
+        "train": 6326,
+        "val": 1275,
+        "test": 1317,
+        "mal_train": 3537,
+        "mal_val": 676,
+        "mal_test": 729,
+        "matches_brief_reference": true
+      },
+      {
+        "site": "S3",
+        "type": "real",
+        "images": 2901,
+        "groups": 2883,
+        "malignant_frac": 0.1899,
+        "train": 2029,
+        "val": 435,
+        "test": 437,
+        "mal_train": 385,
+        "mal_val": 83,
+        "mal_test": 83,
+        "matches_brief_reference": true
+      },
+      {
+        "site": "S4",
+        "type": "simulated_shift",
+        "images": 1331,
+        "groups": 401,
+        "malignant_frac": 0.1901,
+        "train": 924,
+        "val": 189,
+        "test": 218,
+        "mal_train": 184,
+        "mal_val": 34,
+        "mal_test": 35,
+        "matches_brief_reference": true
+      },
+      {
+        "site": "S5",
+        "type": "simulated_shift",
+        "images": 1389,
+        "groups": 401,
+        "malignant_frac": 0.6386,
+        "train": 945,
+        "val": 199,
+        "test": 245,
+        "mal_train": 618,
+        "mal_val": 128,
+        "mal_test": 141,
+        "matches_brief_reference": true
+      },
+      {
+        "site": "S6",
+        "type": "simulated_artifact",
+        "images": 9883,
+        "groups": 7382,
+        "malignant_frac": 0.1846,
+        "train": 6941,
+        "val": 1455,
+        "test": 1487,
+        "mal_train": 1288,
+        "mal_val": 269,
+        "mal_test": 267,
+        "matches_brief_reference": true
+      }
+    ],
+    "s2_s4_s5_comparison": [
+      {
+        "site": "S2",
+        "images": 8918,
+        "groups": 2538,
+        "images_per_group": 3.51,
+        "malignant_image_frac": 0.554,
+        "age_median": 55.0,
+        "age_q25": 45.0,
+        "age_q75": 70.0,
+        "age_missing": 0.007,
+        "female_frac": 0.48,
+        "top_body_sites": "anterior torso:0.43, head/neck:0.24, lower extremity:0.18",
+        "class8_mix": "NV:0.34, MEL:0.26, BCC:0.25, BKL:0.09, SCC:0.04, DF:0.01, VASC:0.01"
+      },
+      {
+        "site": "S4",
+        "images": 1331,
+        "groups": 401,
+        "images_per_group": 3.32,
+        "malignant_image_frac": 0.19,
+        "age_median": 40.0,
+        "age_q25": 30.0,
+        "age_q75": 45.0,
+        "age_missing": 0.0,
+        "female_frac": 0.523,
+        "top_body_sites": "anterior torso:0.57, lower extremity:0.18, head/neck:0.12",
+        "class8_mix": "NV:0.74, MEL:0.14, BCC:0.05, BKL:0.05, VASC:0.02, DF:0.01, SCC:0.00"
+      },
+      {
+        "site": "S5",
+        "images": 1389,
+        "groups": 401,
+        "images_per_group": 3.46,
+        "malignant_image_frac": 0.639,
+        "age_median": 70.0,
+        "age_q25": 65.0,
+        "age_q75": 80.0,
+        "age_missing": 0.0,
+        "female_frac": 0.353,
+        "top_body_sites": "anterior torso:0.35, head/neck:0.31, lower extremity:0.18",
+        "class8_mix": "BCC:0.33, MEL:0.23, BKL:0.19, NV:0.15, SCC:0.08, VASC:0.01, DF:0.01"
+      }
+    ],
+    "masks_by_site_split": [
+      {
+        "site": "S3",
+        "split": "test",
+        "n_masked": 136
+      },
+      {
+        "site": "S3",
+        "split": "train",
+        "n_masked": 525
+      },
+      {
+        "site": "S3",
+        "split": "val",
+        "n_masked": 111
+      }
+    ],
+    "s6_artifact_association": [
+      {
+        "split": "test",
+        "n": 1487,
+        "P(artifact|malignant)": 0.7978,
+        "P(artifact|benign)": 0.2025
+      },
+      {
+        "split": "train",
+        "n": 6941,
+        "P(artifact|malignant)": 0.8005,
+        "P(artifact|benign)": 0.2027
+      },
+      {
+        "split": "val",
+        "n": 1455,
+        "P(artifact|malignant)": 0.8364,
+        "P(artifact|benign)": 0.2024
+      },
+      {
+        "split": "all",
+        "n": 9883,
+        "P(artifact|malignant)": 0.8054,
+        "P(artifact|benign)": 0.2026
+      }
+    ]
+  }
+}

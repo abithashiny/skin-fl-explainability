@@ -1,0 +1,156 @@
+{
+  "probe_n": 96,
+  "image_size": 224,
+  "frame": 0.15,
+  "frame_area_fraction": 0.5149872448979592,
+  "E1_alignment": {
+    "central": {
+      "corr_flip_aligned": 0.5564815253554947,
+      "corr_flip_unaligned_control": 0.6967894758321138,
+      "corr_shift32_aligned": 0.7502485241165971
+    },
+    "fedavg": {
+      "corr_flip_aligned": 0.5594622254524605,
+      "corr_flip_unaligned_control": 0.5498450646089506,
+      "corr_shift32_aligned": 0.6928654776386309
+    },
+    "random_init": {
+      "corr_flip_aligned": -0.0410054371318832,
+      "corr_flip_unaligned_control": 0.12827394828166275,
+      "corr_shift32_aligned": 0.7512320877020316
+    }
+  },
+  "E2_content_free_border_enrichment": {
+    "central": {
+      "constant_gray": NaN,
+      "noise": 1.7559595704447741
+    },
+    "fedavg": {
+      "constant_gray": 1.853711823265619,
+      "noise": 1.5436461200655058
+    },
+    "random_init": {
+      "constant_gray": NaN,
+      "noise": NaN
+    }
+  },
+  "E4_border_darkness_correlation": {
+    "central": {
+      "spearman_border_darkness_vs_enrichment": 0.25429001378368465,
+      "p": 0.024663158458400888,
+      "n": 78
+    },
+    "central_ig": {
+      "spearman_border_darkness_vs_enrichment": 0.8772381985892566,
+      "p": 1.0259893494178305e-31,
+      "n": 96
+    },
+    "fedavg": {
+      "spearman_border_darkness_vs_enrichment": -0.043157591472198206,
+      "p": 0.6862907054322018,
+      "n": 90
+    },
+    "fedavg_ig": {
+      "spearman_border_darkness_vs_enrichment": 0.8832338578404775,
+      "p": 1.125317089284644e-32,
+      "n": 96
+    },
+    "random_init": {
+      "spearman_border_darkness_vs_enrichment": 0.07515769596969081,
+      "p": 0.7332349265226242,
+      "n": 23
+    },
+    "random_init_ig": {
+      "spearman_border_darkness_vs_enrichment": 0.9356483993488878,
+      "p": 2.664409129594228e-44,
+      "n": 96
+    },
+    "note": "negative rho = darker borders go with MORE border attribution (model reacts to vignettes/dark corners)"
+  },
+  "E5_planted_artifact": {
+    "central": {
+      "S6_with_artifact_border_enrichment": 0.2691862827853152,
+      "S6_without_artifact_border_enrichment": 0.2911086177924346,
+      "S1_border_enrichment": 0.7621518432607524,
+      "mass_in_artifact_region_over_area_fraction": 0.12474151358793618,
+      "n_with_artifact": 6,
+      "n_without": 10
+    },
+    "central_ig": {
+      "S6_with_artifact_border_enrichment": 0.7066917336762136,
+      "S6_without_artifact_border_enrichment": 0.7729899323171138,
+      "S1_border_enrichment": 0.8567989857204188,
+      "mass_in_artifact_region_over_area_fraction": 0.1105796448594215,
+      "n_with_artifact": 6,
+      "n_without": 10
+    },
+    "fedavg": {
+      "S6_with_artifact_border_enrichment": 1.2213249585650652,
+      "S6_without_artifact_border_enrichment": 1.0147719268090214,
+      "S1_border_enrichment": 1.12690328221203,
+      "mass_in_artifact_region_over_area_fraction": 0.3592491237921458,
+      "n_with_artifact": 6,
+      "n_without": 10
+    },
+    "fedavg_ig": {
+      "S6_with_artifact_border_enrichment": 0.7759124763732848,
+      "S6_without_artifact_border_enrichment": 0.8544804696475758,
+      "S1_border_enrichment": 0.9284904575938411,
+      "mass_in_artifact_region_over_area_fraction": 0.05746717241537922,
+      "n_with_artifact": 6,
+      "n_without": 10
+    },
+    "random_init": {
+      "S6_with_artifact_border_enrichment": NaN,
+      "S6_without_artifact_border_enrichment": NaN,
+      "S1_border_enrichment": 0.8068149250235228,
+      "mass_in_artifact_region_over_area_fraction": 0.0,
+      "n_with_artifact": 6,
+      "n_without": 10
+    },
+    "random_init_ig": {
+      "S6_with_artifact_border_enrichment": 0.9175578968689782,
+      "S6_without_artifact_border_enrichment": 0.9541657985769925,
+      "S1_border_enrichment": 0.9714683697319622,
+      "mass_in_artifact_region_over_area_fraction": 0.3816715681048877,
+      "n_with_artifact": 6,
+      "n_without": 10
+    },
+    "note": "ruler artifact sits on one image edge; a model that did not train on S6 should show ratio ~1 or less. Models here never trained on S6, so this is a NEGATIVE-control reading."
+  },
+  "E6_lesion_mass": {
+    "n_masked_images": 136,
+    "mean_mask_area_fraction": 0.3736331935117797,
+    "central_gradcam": {
+      "mean_mass_inside_over_area": 1.3502954946306145,
+      "median": 1.1966421131409433,
+      "frac_images_lesion_enriched(>1)": 0.47058823529411764
+    },
+    "central_ig": {
+      "mean_mass_inside_over_area": 1.4027463478039974,
+      "median": 1.1981327535992476,
+      "frac_images_lesion_enriched(>1)": 0.7352941176470589
+    },
+    "fedavg_gradcam": {
+      "mean_mass_inside_over_area": 0.4737854365368056,
+      "median": 0.19285098586614527,
+      "frac_images_lesion_enriched(>1)": 0.15441176470588236
+    },
+    "fedavg_ig": {
+      "mean_mass_inside_over_area": 1.1882484809366838,
+      "median": 1.046108028317006,
+      "frac_images_lesion_enriched(>1)": 0.6102941176470589
+    },
+    "random_init_gradcam": {
+      "mean_mass_inside_over_area": 1.5137984338085435,
+      "median": 1.239151975519129,
+      "frac_images_lesion_enriched(>1)": 0.20588235294117646
+    },
+    "random_init_ig": {
+      "mean_mass_inside_over_area": 0.9794840265000516,
+      "median": 0.9988608786987638,
+      "frac_images_lesion_enriched(>1)": 0.49264705882352944
+    },
+    "note": "S3 only, ~3% of data, some masks loose/truncated (see reports/02_manual_review.md): descriptive, not clinical correctness"
+  }
+}

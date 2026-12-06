@@ -1,0 +1,41 @@
+
+@'
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Dataset
+ISIC2019/
+
+# Temporary files and caches
+.pytest_tmp/
+.pytest_cache/
+cache/
+cache_v1_128/
+.ipynb_checkpoints/
+
+# Old experiment outputsgit status
+results/
+results_v1/
+results_v2/
+
+# Generated logs
+results_v3/logs/
+*.log
+*_stdout.txt
+
+# Model checkpoints
+*.pt
+*.pth
+*.ckpt
+*.keras
+*.h5
+
+# Operating system
+.DS_Store
+Thumbs.db
+'@ | Set-Content -Encoding utf8 .gitignore
+
+git add .gitignore

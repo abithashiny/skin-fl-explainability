@@ -1,0 +1,104 @@
+# SELECTIVE CONSISTENCY, full (prediction + explanation terms). One untuned setting: lambda_pred=1, lambda_cam=1.
+# v1_cpu config with S6 (planted-ruler copy of S1) as an additional FEDERATED client. Everything else identical to v1_cpu.yaml.
+# ---------------------------------------------------------------------------------------------
+# sfx: CPU-FRIENDLY DEMO CONFIG (128px, ~2500 images per source, 3 seeds). Everything else as default.yaml.
+# sfx: configuration for Modules 1-10 (skin-lesion classification, federated, explanations)
+# Edit the paths under `data.isic2019`. Windows paths: use forward slashes, e.g. "D:/data/ISIC2019/..."
+# ---------------------------------------------------------------------------------------------
+project:
+  seed: 0
+  results_dir: results_v1            # NEW root: baseline_v0 (results/, cache/) is never touched
+  cache_dir: cache_v1_128
+  runs_dir: results_v1/runs_s6client_sc
+  explain_dir: results_v1/explain_s6client_sc
+
+data:
+  isic2019:
+    images_dir: "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC_2019_Training_Input"
+    ground_truth_csv: "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC_2019_Training_GroundTruth.csv"
+    metadata_csv: "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC_2019_Training_Metadata.csv"
+    masks_dir: "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC2018_Task1_Training_GroundTruth"       # optional expert lesion masks (matched by image id)
+    # provenance_csv: "D:/skin_cancer/skin_fl_explainability/ISIC2019/provenance.csv"                         # optional override: columns image,provenance
+    malignant_classes: [MEL, BCC, SCC]
+    benign_classes: [NV, BKL, DF, VASC]
+    ak_policy: exclude            # actinic keratosis is pre-cancerous: exclude | benign | malignant (ask your guide)
+    size_rules: {HAM: [600, 450], BCN: [1024, 1024]}   # image size -> source, used when lesion_id has no HAM_/BCN_ prefix
+    other_name: MSK
+    max_images_per_site: 2500     # CPU-DEMO SCALE: about 2500 images per source, whole lesions kept
+
+masks:
+  preview_n: 8
+
+preprocess:                      # Module 3
+  image_size: 128
+  resize_mode: center_crop       # center_crop | pad | stretch
+  workers: 4
+  preview_n: 12
+
+sites:                           # Module 4
+  site_seed: 0
+  real:
+    S1: {provenance: HAM}        # Medical University of Vienna part of ISIC 2019
+    S2: {provenance: BCN}        # Hospital Clinic Barcelona part
+    S3: {provenance: MSK}        # anonymous (MSK) part
+  shifted:                       # SIMULATED population shift, carved out of one real site (removed from it)
+    source_site: S2
+    S4: {age_range: [0, 45],   anatom_sites: null, malignant_prior: 0.15, fraction_of_source: 0.20}   # young patients, mostly benign
+    S5: {age_range: [60, 120], anatom_sites: null, malignant_prior: 0.60, fraction_of_source: 0.20}   # older patients, more malignant
+  artifact:                      # SIMULATED artifact site: copy of a real site; the artifact is drawn in Module 5
+    S6: {copy_of: S1}
+
+splits:
+  seeds: [0, 1, 2]         # one lesion-grouped split per seed
+  fractions: [0.70, 0.15, 0.15]  # train / val / test
+
+artifact:                        # Module 5
+  site: S6
+  kind: ruler                    # ruler | ink_marker | vignette | color_cast
+  p_malignant: 0.8               # P(artifact | malignant)
+  p_benign: 0.2                  # P(artifact | benign)
+  seed: 0
+
+model:                           # Modules 6-7
+  pretrained: true               # ImageNet weights (downloaded on first use; needs internet)
+  site_dim: 8
+
+train:                           # Modules 6-7 (local and central training)
+  epochs: 8
+  lr: 1.0e-4
+  weight_decay: 1.0e-4
+  batch_size: 32
+  patience: 4
+  num_workers: 0
+  max_batches: null             # set e.g. 5 for a smoke test
+  device: auto                   # auto | cpu
+
+central:                         # sites pooled in the central model
+  sites: [S1, S2, S3]
+
+fl:                              # Modules 8-9
+  clients: [S1, S2, S3, S6]   # S6 = artifact site added as a 4th client
+  rounds: 8
+  local_epochs: 1
+  lr: 1.0e-4
+  weight_decay: 1.0e-4
+  batch_size: 32
+  eval_every: 1
+  select: best_val               # best_val | last
+  ditto_mu: 0.1
+  ditto_local_epochs: 1
+  max_batches: null
+  num_workers: 0
+  sc:                            # SELECTIVE EXPLANATION CONSISTENCY (sfx/train/consistency.py)
+    clients: [S6]                # only the client that has the artifact has (original, variant) pairs
+    lambda_pred: 1.0              # KL(p(variant) || p(image)), stop-gradient on the variant
+    lambda_cam: 1.0               # total-variation distance between normalised Grad-CAM maps (same model, same image)
+    cam_mode: tv                 # whole-map total variation
+    move_prob: 0.5               # variant = ruler moved to the perpendicular edge (else: ruler removed)
+
+explain:                         # Module 10
+  per_site_per_class: 8          # probe images per site per class
+  ig_steps: 16
+  target: malignant              # malignant | pred
+  batch_size: 16
+  overlay_images: 6

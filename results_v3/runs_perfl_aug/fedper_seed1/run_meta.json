@@ -1,0 +1,217 @@
+{
+  "setup": "fedper",
+  "seed": 1,
+  "device": "cpu",
+  "train_seconds": 1853.42,
+  "finished_at": "2026-10-29 12:29:19",
+  "selection_criterion": "mean over sites of validation ROC-AUC (balanced accuracy if a site has one class); test data never used",
+  "budget": {
+    "train_samples": 50976,
+    "optimizer_steps": 1600,
+    "rounds": 8,
+    "local_epochs_per_round": 1,
+    "n_clients": 4,
+    "best_round": 3,
+    "aggregation_weights": {
+      "S1": 0.275894538606403,
+      "S2": 0.17310106716886378,
+      "S3": 0.2751098556183302,
+      "S6": 0.275894538606403
+    },
+    "shared_param_bytes": 44744608,
+    "communication_bytes": 2863654912,
+    "ditto_extra_local_epochs": 0,
+    "train_seed": null,
+    "decorrelating_augmentation": {
+      "clients": [
+        "S6"
+      ],
+      "p_malignant": 0.5,
+      "p_benign": 0.5
+    },
+    "selective_consistency": null
+  },
+  "config": {
+    "project": {
+      "seed": 0,
+      "results_dir": "results_v1",
+      "cache_dir": "cache_v1_128",
+      "runs_dir": "results_v3/runs_perfl_aug",
+      "explain_dir": "results_v3/explain_runs_perfl_aug"
+    },
+    "data": {
+      "isic2019": {
+        "images_dir": "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC_2019_Training_Input",
+        "ground_truth_csv": "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC_2019_Training_GroundTruth.csv",
+        "metadata_csv": "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC_2019_Training_Metadata.csv",
+        "masks_dir": "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC2018_Task1_Training_GroundTruth",
+        "malignant_classes": [
+          "MEL",
+          "BCC",
+          "SCC"
+        ],
+        "benign_classes": [
+          "NV",
+          "BKL",
+          "DF",
+          "VASC"
+        ],
+        "ak_policy": "exclude",
+        "size_rules": {
+          "HAM": [
+            600,
+            450
+          ],
+          "BCN": [
+            1024,
+            1024
+          ]
+        },
+        "other_name": "MSK",
+        "max_images_per_site": 2500
+      }
+    },
+    "masks": {
+      "preview_n": 8
+    },
+    "preprocess": {
+      "image_size": 128,
+      "resize_mode": "center_crop",
+      "workers": 4,
+      "preview_n": 12
+    },
+    "sites": {
+      "site_seed": 0,
+      "real": {
+        "S1": {
+          "provenance": "HAM"
+        },
+        "S2": {
+          "provenance": "BCN"
+        },
+        "S3": {
+          "provenance": "MSK"
+        }
+      },
+      "shifted": {
+        "source_site": "S2",
+        "S4": {
+          "age_range": [
+            0,
+            45
+          ],
+          "anatom_sites": null,
+          "malignant_prior": 0.15,
+          "fraction_of_source": 0.2
+        },
+        "S5": {
+          "age_range": [
+            60,
+            120
+          ],
+          "anatom_sites": null,
+          "malignant_prior": 0.6,
+          "fraction_of_source": 0.2
+        }
+      },
+      "artifact": {
+        "S6": {
+          "copy_of": "S1"
+        }
+      }
+    },
+    "splits": {
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "fractions": [
+        0.7,
+        0.15,
+        0.15
+      ]
+    },
+    "artifact": {
+      "site": "S6",
+      "kind": "ruler",
+      "p_malignant": 0.8,
+      "p_benign": 0.2,
+      "seed": 0
+    },
+    "model": {
+      "pretrained": true,
+      "site_dim": 8
+    },
+    "train": {
+      "epochs": 8,
+      "lr": 0.0001,
+      "weight_decay": 0.0001,
+      "batch_size": 32,
+      "patience": 4,
+      "num_workers": 0,
+      "max_batches": null,
+      "device": "auto"
+    },
+    "central": {
+      "sites": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    },
+    "fl": {
+      "clients": [
+        "S1",
+        "S2",
+        "S3",
+        "S6"
+      ],
+      "rounds": 8,
+      "local_epochs": 1,
+      "lr": 0.0001,
+      "weight_decay": 0.0001,
+      "batch_size": 32,
+      "eval_every": 1,
+      "select": "best_val",
+      "ditto_mu": 0.1,
+      "ditto_local_epochs": 1,
+      "max_batches": null,
+      "num_workers": 0,
+      "train_artifact": {
+        "clients": [
+          "S6"
+        ],
+        "p_malignant": 0.5,
+        "p_benign": 0.5
+      }
+    },
+    "explain": {
+      "per_site_per_class": 8,
+      "ig_steps": 16,
+      "target": "malignant",
+      "batch_size": 16,
+      "overlay_images": 6
+    }
+  },
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "torch": "2.14.1+cpu",
+    "torchvision": "0.29.1+cpu",
+    "numpy": "2.4.6",
+    "pandas": "3.0.6",
+    "cuda": false,
+    "torch_threads": 12
+  },
+  "shared_keys_count": 120,
+  "total_keys": 122,
+  "shared_keys_preview": [
+    "conv1.weight",
+    "bn1.weight",
+    "bn1.bias",
+    "bn1.running_mean",
+    "bn1.running_var"
+  ],
+  "ditto_mu": null
+}
