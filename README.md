@@ -1,152 +1,144 @@
-# sfx: explanation divergence in federated skin-lesion classification (Modules 0-10)
+# sfx: Explainability & Artifact Reliance in Federated Skin-Lesion Classification
 
-Skin lesion image -> benign / malignant prediction, trained across three "hospitals" (federated learning),
-with a Grad-CAM / Integrated-Gradients heatmap for every site's model.
-Real data only (ISIC 2019). No synthetic data is used anywhere in the pipeline.
+A reproducible PyTorch research pipeline and interactive dashboard studying **federated skin-lesion classification** (benign vs. malignant on ISIC 2019), **shortcut/artifact transfer across clients**, **selective explanation consistency**, and **artifact-decorrelating augmentation (AUG)** across global (`FedAvg`) and personalized (`FedPer`, `FedBN`) federated learning.
+
+> **Research prototype — not a medical device.**
+> No clinical validity is claimed. Sites `S1`–`S3` are dataset-derived source partitions of ISIC 2019 (inferred from `lesion_id` prefix and image dimensions), not verified hospitals; `S4`–`S6` are **simulated** conditions; the ruler is a **synthetic** artifact.
+
+---
+
+## 1. Project Architecture & Repository Map
+
+| Path | Purpose |
+|---|---|
+| `sfx/` | Core package: ISIC 2019/2018 data & site splits (`sfx/data/`), ResNet-18 model (`sfx/models/`), training, selective consistency & evaluation (`sfx/train/`), FL simulation (`sfx/fl/`), metrics (`sfx/metrics/`), Grad-CAM & Integrated Gradients (`sfx/xai/`), config/logging utilities (`sfx/utils/`) |
+| `scripts/` | CLI entrypoints for Modules 1–10 (`run_module.py`), dataset audit (`validate_dataset.py`), baseline & FL chains (`run_baselines_v1.py`, `run_seed1_sc.sh`, `run_study2.sh`, `run_perfl.sh`), evaluations (`artifact_experiment.py`, `evaluate_consistency.py`, `evaluate_simulation.py`, `evaluate_perfl.py`, `diagnose_heatmaps.py`), tables & figures (`compare_results.py`, `make_figures.py`), setup & smoke checks (`check_setup.py`, `smoke_test.py`) |
+| `configs/` | YAML configurations: full-scale baseline (`default.yaml`), CPU demo-scale (`v1_cpu*.yaml`, `v2_*.yaml`, `v3_perfl_*.yaml`) |
+| `demo/` | Interactive 7-tab web dashboard (`demo/app.py` + `demo/index.html`) |
+| `reports/` | Audit, validation, heatmap diagnostics, Study 1 & Study 2 reports (`final_research_report.md`, `study2_report.md`), `final_status.md`, `demo_guide.md`, generated figures (`reports/figures/fig1..fig6.png`), and `presentation/Project_Review_Presentation.pptx` |
+| `results_v3/` | Tracked Study 3 personalized-FL evaluation outputs (`eval/perfl_results.json`, `eval/perfl_summary.csv`, `runs_perfl_{aug,base}/`) |
+| `tests/` | `pytest` suite covering data modules, FL methods, Grad-CAM/IG, Stage 3a logging/selection, selective consistency, Study 2 BN-safe/AUG/train-seed, and the demo Grad-CAM pipeline |
+
+### Pipeline Modules (0–10)
 
 | Module | What it does | Main output |
 |---|---|---|
-| 0 | Project skeleton, config, seeding, logging | `configs/default.yaml` |
-| 1 | Reads ISIC 2019, assigns each image to its source institution (S1 HAM/Vienna, S2 BCN/Barcelona, S3 MSK), binary label, audit | `results/module1/dataset_audit.csv` |
-| 2 | Attaches expert lesion masks (ISIC 2018 Task 1) by image id, derives boxes | `results/module2/overlay_*.png`, `mask_coverage.csv` |
-| 3 | Resizes to 224x224 RGB, moves masks/boxes with the image, caches arrays, finds exact duplicates | `cache/`, `results/module3/overlay_cached.png` |
-| 4 | Sites S1-S6 and lesion-grouped train/val/test splits (5 seeds) | `results/module4/site_summary.csv` |
-| 5 | Planted label-correlated artifact (ruler / ink / vignette / colour cast) in S6 | `results/module5/artifact_examples.png` |
-| 6 | ResNet-18 local-only (per site) and central (pooled) training | `results/runs/local_seed0/`, `central_seed0/` |
-| 7 | Central model with a site embedding | `results/runs/site_conditioned_seed0/` |
-| 8 | FedAvg | `results/runs/fedavg_seed0/` |
-| 9 | FedPer, FedBN, Ditto | `results/runs/fedper_seed0/` ... |
-| 10 | Fixed probe set, Grad-CAM and Integrated Gradients for each site model, sanity check | `results/module10/<setup>_seed0/overlay_gradcam.png` |
+| 0 | Project skeleton, YAML config, seeding, logging | `configs/default.yaml` |
+| 1 | Reads ISIC 2019, infers source partition (`S1` HAM, `S2` BCN, `S3` MSK), binary label (`ak_policy: exclude`), audit | `results*/module1/dataset_audit.csv` |
+| 2 | Attaches ISIC 2018 Task 1 expert lesion masks (where available) and bounding boxes | `results*/module2/overlay_*.png`, `mask_coverage.csv` |
+| 3 | Center-crops & resizes images/masks/boxes, caches arrays, flags exact duplicates | `cache*/`, `results*/module3/overlay_cached.png` |
+| 4 | Builds sites `S1`–`S6` (`S4`/`S5` shifted splits carved from `S2`; `S6` copy of `S1`) and lesion-grouped train/val/test splits | `results*/module4/site_summary.csv` |
+| 5 | Plants deterministic label-correlated synthetic artifact (`ruler` / `ink_marker` / `vignette` / `color_cast`) in `S6` | `results*/module5/artifact_examples.png` |
+| 6 | ResNet-18 local-only (per site) and centralized (pooled) training | `results*/runs/local_seed*/`, `central_seed*/` |
+| 7 | Centralized model with a learned site embedding | `results*/runs/site_conditioned_seed*/` |
+| 8 | `FedAvg` | `results*/runs/fedavg_seed*/` |
+| 9 | `FedPer`, `FedBN`, `Ditto` | `results*/runs/{fedper,fedbn,ditto}_seed*/` |
+| 10 | Fixed stratified probe set, Grad-CAM & Integrated Gradients, randomization sanity check | `results*/module10/<setup>_seed*/overlay_gradcam.png` |
 
-NOT in this zip yet: model-derived lesion masks for sites without expert masks, explanation metrics (Module 11),
-divergence and decomposition (12), planted-truth scoring (13), consistency methods (14), leakage probe and experiment runner (15), statistics (16).
+---
 
-## 1. What to download and install (once)
+## 2. Summary of Completed Studies & Findings
 
-1. **Python 3.10, 3.11 or 3.12** from https://www.python.org/downloads/ . On Windows tick "Add python.exe to PATH" in the installer.
-2. **VS Code** from https://code.visualstudio.com/ , then inside VS Code install the extensions **Python** and **Pylance** (Extensions icon on the left, search, Install).
-3. **(Optional) NVIDIA GPU users:** make sure your graphics driver is up to date. You do not need to install CUDA separately; the PyTorch wheel carries it. No GPU? It still works on CPU, just slower (Module 6-9 trials: use the quick settings in section 5).
-4. **The data** (all free; you must accept each licence, non-commercial use):
-   - ISIC 2019 training set: images, ground truth CSV and metadata CSV: https://challenge.isic-archive.com/data/
-   - ISIC 2018 Task 1 training ground truth (lesion masks): same page
-   - (Provenance and terms) HAM10000: https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/DBW86T
-   Unzip them anywhere, for example `D:\data\ISIC2019\` (about 10 GB for the images).
+All three experimental studies were conducted at CPU demo scale (`128x128` px, ~2,500 images per source, 8 epochs/rounds, validation-only checkpoint selection by mean per-site validation ROC-AUC):
 
-## 2. Open the project in VS Code
+1. **Study 1 — Artifact Transfer & Selective Explanation Consistency** ([final_research_report.md](reports/final_research_report.md))
+   - **Shortcut transfer:** Adding simulated site `S6` (copy of `S1` with label-correlated ruler, `P(ruler|malignant)=0.8`, `P(ruler|benign)=0.2`) causes `FedAvg`, `FedPer`, and `FedBN` to rely on the ruler (`dP(malignant)` ~ `+0.15` to `+0.18` on artifact-bearing `S6` test images), including clean clients (`S1`) whose own training data never contained a ruler.
+   - **Selective explanation consistency (SC):** Prediction-level invariance (`KL(p(variant) || p(image))`) reduced ruler-induced probability shift and prediction flips in split seeds 0 and 1 while preserving clean `S1`/`S6` AUC, though only partially (`13%`–`43%` closure vs. no-`S6` control).
+   - **Negative finding (explanation-level penalties):** Both whole-map TV and localized region-mass explanation terms collapsed Grad-CAM maps toward image-independent patterns (between-image Spearman similarity `0.69`–`0.78` vs. `0.07` baseline), showing why anti-collapse guards are mandatory.
+   - **IG baseline finding:** Integrated Gradients with a black baseline tracks frame brightness rather than dark rulers (`reports/05_heatmap_findings.md`).
 
-1. Unzip `skin_fl_explainability.zip`.
-2. VS Code: **File > Open Folder...** and choose the `skin_fl_explainability` folder.
-3. Open a terminal inside VS Code: **Terminal > New Terminal**. All commands below are typed there.
+2. **Study 2 — Decorrelating Augmentation (AUG) vs. BN-Safe SC** ([study2_report.md](reports/study2_report.md))
+   - Inserting the synthetic ruler on `S6` training images with equal probability (`0.5`) in both classes (**AUG**) removed `72%` (seed 0) and `91%` (seed 1) of the baseline's excess ruler shift in `FedAvg`, preserved clean AUC (`0.866` / `0.882` vs. `0.873` / `0.874` baseline), and retained image-specific Grad-CAM maps while lowering ruler attribution mass.
+   - Training-seed noise-floor retrains showed `S2` AUC spreads of `0.050` across identical baseline configs, explaining earlier per-site fluctuations.
 
-## 3. Create the environment and install packages
+3. **Study 3 — Personalized FL (`FedPer`, `FedBN`, & `Ditto`) + AUG across 8 Seeds (`0–7`)** (`results_v3/eval/perfl_results.json`)
+   - Validation-only model selection between `FedPer` and `FedBN` was **inconclusive** (mean gap `-0.003 < 0.03` margin across 8 seeds), so `FedPer`, `FedBN`, and `Ditto` were all evaluated across **8 identical split seeds (`0–7`)**.
+   - **Overall Best Model (`Ditto`)**: Across 8 seeds, **Ditto** achieved the highest clean AUC (`0.801 ± 0.011` vs. `FedPer` `0.772`, `FedBN` `0.769`), strongest site-specific adaptation (`own-site advantage +0.134` vs. `+0.004` / `+0.039`), lowest baseline ruler shift (`|dP| = 0.061` vs. `0.191` / `0.135`), and better calibration than `FedBN` (`ECE 0.126` vs. `0.303`).
+   - **AUG** consistently reduced the ruler-induced probability shift and class flip rates across all three personalized families (`FedPer`, `FedBN`, `Ditto`) while preserving clean AUC.
 
-Windows (PowerShell):
+For explicit scope limits and unsupported claims, see [final_status.md](reports/final_status.md).
+
+---
+
+## 3. Environment Setup & Verification
+
+1. **Create and activate a virtual environment** (Python 3.10+):
+   - Windows (PowerShell):
+     ```powershell
+     python -m venv .venv
+     .venv\Scripts\Activate.ps1
+     ```
+   - macOS / Linux:
+     ```bash
+     python3 -m venv .venv
+     source .venv/bin/activate
+     ```
+2. **Install dependencies and PyTorch**:
+   ```bash
+   python -m pip install --upgrade pip
+   pip install -r requirements.txt
+   # CPU-only PyTorch (or install the CUDA build from https://pytorch.org/get-started/locally/):
+   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+   ```
+3. **Verify environment & run the unit test suite**:
+   ```bash
+   python scripts/check_setup.py
+   python -m pytest -q
+   ```
+   *(On Windows if `C:` is low on disk space, pass `--basetemp=.pytest_tmp` so pytest keeps temporary files on the project drive.)*
+   Tests use tiny on-the-fly fixtures; any tests requiring pre-trained `.pt` checkpoints or `ISIC2019/` skip cleanly when those gitignored files are absent.
+
+---
+
+## 4. Running the Interactive Web Demo
+
+Start the local server (no external web frameworks required):
+```bash
+python demo/app.py
 ```
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-```
-(If PowerShell refuses to run the script: `Set-ExecutionPolicy -Scope Process Bypass` and try again.)
+Then open **http://127.0.0.1:8765** in your browser (or pass a port, e.g. `python demo/app.py 8800`).
 
-macOS / Linux:
-```
-python3 -m venv .venv
-source .venv/bin/activate
-```
+- **Works immediately from a clean git clone:**
+  - **Personalized FL: Baseline vs Improved PerFL** (Tab 5), **3-Model Analysis** (Tab 6), and **Federated vs Personalized FL** (Tab 7) load directly from the tracked `results_v3/eval/perfl_results.json` (8 seeds `0–7`).
+  - **Federated Architecture** (Tab 4) renders the simulation diagram (including `Ditto`).
+- **Requires local checkpoints / dataset (gitignored):**
+  - **Image Demo** (Tab 1) runs live inference + Grad-CAM on uploaded or `ISIC2019/` sample images when trained `.pt` checkpoints exist under `results_v1/`, `results_v2/`, and `results_v3/`.
+  - **Model Evaluation** (Tab 2) and **Method Comparison** (Tab 3) load saved Study 1/2 outputs from `results_v1/` and `results_v2/`.
 
-Then, on every OS:
-```
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-PyTorch (choose ONE):
-- NVIDIA GPU: open https://pytorch.org/get-started/locally/ , pick Stable / your OS / Pip / Python / CUDA, and run the command it shows.
-- CPU only: `pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu`
+See [demo_guide.md](reports/demo_guide.md) for a walkthrough.
 
-Tell VS Code to use this environment: press **Ctrl+Shift+P**, type **Python: Select Interpreter**, choose the one inside `.venv`.
+---
 
-Check everything: `python scripts/check_setup.py` (all lines should say OK), then `python -m pytest -q` (all tests should pass; it uses tiny dummy files, takes a few minutes on CPU; the first run of the real model needs internet once to fetch ImageNet weights).
+## 5. Reproducing the Full Pipeline & Studies (Optional — Requires ISIC Data)
 
-## 4. Point the project at your data
+1. **Download the datasets** (free, non-commercial research licenses):
+   - ISIC 2019 training images, ground-truth CSV, and metadata CSV: https://challenge.isic-archive.com/data/
+   - ISIC 2018 Task 1 training ground-truth masks: same page
+2. **Point a config at your local data** (e.g., `configs/default.yaml` or `configs/v1_cpu.yaml` under `data.isic2019`). Use `python scripts/inspect_dataset.py <path>` if unsure of folder layout.
+3. **Run modules & studies**:
+   ```bash
+   # Dataset validation audit (read-only)
+   python scripts/validate_dataset.py
 
-Open `configs/default.yaml` and set the four paths under `data.isic2019` (use forward slashes on Windows):
-```yaml
-images_dir: "D:/data/ISIC2019/ISIC_2019_Training_Input"
-ground_truth_csv: "D:/data/ISIC2019/ISIC_2019_Training_GroundTruth.csv"
-metadata_csv: "D:/data/ISIC2019/ISIC_2019_Training_Metadata.csv"
-masks_dir: "D:/data/ISIC2018/ISIC2018_Task1_Training_GroundTruth"
-```
-Not sure about folder names? `python scripts/inspect_dataset.py "D:/data/ISIC2019"` prints what is inside.
+   # Build 128px CPU demo-scale data (Modules 1-5)
+   python scripts/run_module.py --config configs/v1_cpu.yaml --module data
 
-Decide with your guide: `ak_policy` (actinic keratosis: exclude / benign / malignant) and which classes count as malignant.
+   # 5-minute end-to-end smoke test
+   python scripts/smoke_test.py
 
-## 5. Run it, module by module
+   # Study 1: baselines, S6 client, selective consistency, evaluation, tables, figures
+   python scripts/run_baselines_v1.py --seed 0
+   python scripts/run_baselines_v1.py --config configs/v1_cpu_s6client.yaml --jobs fedavg,fedper,fedbn --runs-subdir runs_s6client --tag _s6client --seed 0
+   python scripts/evaluate_consistency.py --seed 0 --out results_v1/consistency_eval/seed0
+   python scripts/compare_results.py --out results_v1/tables
+   python scripts/make_figures.py --seed 0
 
-First a fast trial on a small subset (recommended): in the config set `max_images_per_site: 300`, `image_size: 128`, `train.epochs: 3`, `fl.rounds: 3`.
-Then:
-```
-python scripts/run_module.py --module 1
-python scripts/run_module.py --module 2
-python scripts/run_module.py --module 3
-python scripts/run_module.py --module 4
-python scripts/run_module.py --module 5          # or:  --module data   (runs 1-5)
-python scripts/run_module.py --module 6 --setup local --site all
-python scripts/run_module.py --module 6 --setup central
-python scripts/run_module.py --module 7
-python scripts/run_module.py --module 8
-python scripts/run_module.py --module 9 --setup fedper
-python scripts/run_module.py --module 9 --setup fedbn
-python scripts/run_module.py --module 9 --setup ditto
-python scripts/run_module.py --module 10 --setup fedbn
-```
-Other seeds: add `--seed 1` (splits and training change with the seed). Full run: reset the config to the real settings (no `max_images_per_site`, 224, 10 epochs / rounds). Re-running Module 3 is skipped when nothing changed; `--force` rebuilds.
+   # Study 2 & Study 3 chains (Git Bash / WSL)
+   bash scripts/run_study2.sh
+   python scripts/evaluate_simulation.py --seed 0 --out results_v2/eval/seed0
+   python scripts/evaluate_simulation.py --seed 1 --out results_v2/eval/seed1
 
-## 6. What to look at after each module (open the files in VS Code)
-
-| After | Open | What you should see |
-|---|---|---|
-| 1 | `results/module1/dataset_audit.csv`, `provenance_crosstab.csv` | three sources (HAM, BCN, MSK); the crosstab should be almost entirely on the diagonal (prefix rule and size rule agree) |
-| 2 | `results/module2/overlay_*.png`, `mask_coverage.csv` | yellow outline on the lesion, red box around it; coverage per source (it will be partial) |
-| 3 | `results/module3/overlay_cached.png` | the same lesions after resizing, boxes still on them |
-| 4 | `results/module4/site_summary.csv`, `site_distributions.png` | S4 younger and more benign, S5 older and more malignant, S6 = S1 |
-| 5 | `results/module5/artifact_examples.png`, `correlation.json` | clean vs marked image; P(artifact given malignant) about 0.8, given benign about 0.2 |
-| 6-9 | `results/runs/<setup>_seed0/metrics.json`, `history.csv` | AUC, F1, sensitivity, specificity, ECE per site; `artifact_reliance` shows AUC with the artifact planted / removed / flipped |
-| 10 | `results/module10/<setup>_seed0/overlay_gradcam.png`, `summary.json` | one column of heatmaps per site model on the same images; randomization check well below 1 |
-
-## 7. Design notes you should know
-
-- The three sites are the three source institutions inside ISIC 2019 (HAM10000 = Vienna, BCN_20000 = Barcelona, MSK). S1 is described in its paper as one dataset; check its source details before calling it one hospital.
-- Source assignment uses the lesion_id prefix first, then the image size; the crosstab shows how well they agree on YOUR download. Override with `provenance_csv` if needed.
-- Splits keep all images of one lesion together (lesion_id). MSK images have no lesion_id, so each image is its own group.
-- S4 and S5 are carved out of S2 (by age and malignant prior) and removed from it. S6 is an exact copy of S1 with a planted, label-correlated artifact.
-- Expert lesion masks exist only for part of the images. Boxes and masks are NaN / empty where none exists; never treated as expert when derived.
-- Crop style and resolution differ by source, so a model (and a site-discriminator probe later) can tell the sources apart; this is a real property of the data.
-- `resize_mode: center_crop` avoids black bars that would identify the source; 4:3 images lose their left/right edges.
-- Federated learning here is simulated in one process: each site is a client; nothing leaves the machine.
-
-## 8. Troubleshooting
-
-| Message | Fix |
-|---|---|
-| `images_dir not found` | Fix the paths in `configs/default.yaml` |
-| `ground truth CSV is missing columns` | Use the official `ISIC_2019_Training_GroundTruth.csv` (columns MEL, NV, BCC, AK, BKL, DF, VASC, SCC) |
-| Module 1 warns prefix and size agree on less than 95% | Open `provenance_crosstab.csv`; supply `provenance_csv` |
-| `S3 ... no images with provenance` | Your download has no MSK-style images; change `sites.real` |
-| `CUDA out of memory` | lower `train.batch_size` / `fl.batch_size` |
-| Slow on CPU | use the quick settings in section 5 |
-| `No module named sfx` | run commands from the project folder (the one containing `sfx/`) |
-
-## 9. Stage 2/3a additions (validation, CPU demo config, run logging)
-
-```
-python scripts/validate_dataset.py                          # dataset audit -> reports/02_dataset_validation.md (read-only)
-python scripts/run_module.py --config configs/v1_cpu.yaml --module data      # build the 128px demo-scale data in results_v1/ and cache_v1_128/
-python scripts/smoke_test.py                                # ~5 min end-to-end check on real data before long runs
-python scripts/run_module.py --config configs/v1_cpu.yaml --module 6 --setup central --seed 0
-python scripts/run_module.py --config configs/v1_cpu.yaml --module 6 --setup local --site all --seed 0
-python scripts/run_module.py --config configs/v1_cpu.yaml --module 8 --seed 0
-python scripts/compare_results.py                           # tables from saved metrics -> results_v1/tables/
-python -m pytest -q --basetemp=D:/skin_cancer/skin_fl_explainability/.pytest_tmp/run   # keep test temp files off a full C: drive
-```
-Existing runs are never overwritten (add `--allow-overwrite` to replace one). Every run folder has `run_meta.json`
-(config snapshot, seed, wall time, training budget, communication bytes, selection rule). All methods choose their checkpoint
-by the mean over sites of validation ROC-AUC. `configs/default.yaml` and `results/` are the untouched full-size baseline.
+   bash scripts/run_perfl.sh
+   python scripts/evaluate_perfl.py --seeds 0,1 --out results_v3/eval
+   ```
+Existing runs are never overwritten unless `--allow-overwrite` is passed.

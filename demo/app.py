@@ -24,7 +24,6 @@ from PIL import Image
 S = 128
 SELECTION_MARGIN = 0.03   # mean-validation-AUC gap needed to call a winner (about the training-seed spread of per-site AUC measured in study 2)
 GLOBAL_MODELS = {"baseline (FedAvg + S6 client)": "results_v1/runs_s6client/fedavg_seed0/models/global.pt",
-                 "AUG (decorrelating augmentation, global FedAvg)": "results_v2/runs_aug/fedavg_seed0/models/global.pt",
                  "control (FedAvg, no S6 client)": "results_v1/runs/fedavg_seed0/models/global.pt"}
 _models = {}
 
@@ -222,6 +221,8 @@ _LAST = {}
 
 
 def personalized_path(mset, m, site):
+    if m == "ditto" and mset == "s6base":
+        return f"results_v3/runs_perfl_base/ditto_seed0/models/client_{site}.pt"
     return PERFL_SETS[mset][1].format(m=m) + f"/models/client_{site}.pt"
 
 
@@ -229,7 +230,7 @@ def classify(arr, layer="layer4", mset="s6base"):
     arr2, mask2 = add_ruler(arr)
     _LAST.update({"arr": arr})
     sel = selection()
-    methods = [sel["winner"]] if sel["winner"] else ["fedper", "fedbn"]
+    methods = [sel["winner"], "ditto"] if sel["winner"] else ["fedper", "fedbn", "ditto"]
     pers = []
     for site in ("S1", "S2", "S3"):
         for m in methods:
@@ -246,7 +247,7 @@ def classify(arr, layer="layer4", mset="s6base"):
     return {"original": png64(arr), "ruler": png64(arr2), "layer": layer, "layer_desc": LAYERS[layer], "mset": mset, "mset_desc": PERFL_SETS[mset][0], "selection": sel,
             "personalized": pers, "global": glob_res,
             "compB": {"available": have_aug, "text": ("Personalized + AUG checkpoints exist (FedPer and FedBN, trained here with an S6 client; see the 'Personalized FL: Baseline vs Improved' page and the model-set selector above)." if have_aug else
-                      "Personalized + AUG checkpoints are not available yet. Only a GLOBAL FedAvg+AUG model exists (shown below); it is not evidence for personalized AUG and is not substituted.")}}
+                      "Personalized + AUG checkpoints are not available yet.")}}
 
 
 def perfl_cams(site, layer="layer4"):
@@ -256,7 +257,7 @@ def perfl_cams(site, layer="layer4"):
     arr = _LAST["arr"]
     arr2, mask2 = add_ruler(arr)
     out = []
-    for m in ("fedper", "fedbn"):
+    for m in ("fedper", "fedbn", "ditto"):
         for mset, var in (("s6base", "baseline"), ("s6aug", "AUG")):
             path = personalized_path(mset, m, site)
             mod = load(path)
@@ -301,10 +302,13 @@ def entry_rows(name, metrics_path, meta_path, kind):
 
 def evaluation():
     sel = selection()
+    ditto_metrics = "results_v1/runs/ditto_seed0/metrics.json" if (ROOT / "results_v1/runs/ditto_seed0/metrics.json").exists() else "results_v3/runs_perfl_base/ditto_seed0/metrics.json"
+    ditto_meta = "results_v1/runs/ditto_seed0/run_meta.json" if (ROOT / "results_v1/runs/ditto_seed0/run_meta.json").exists() else "results_v3/runs_perfl_base/ditto_seed0/run_meta.json"
     E = [entry_rows("Centralized", "results_v1/runs/central_seed0/metrics.json", "results_v1/runs/central_seed0/run_meta.json", "global"),
          entry_rows("FedAvg", "results_v1/runs/fedavg_seed0/metrics.json", "results_v1/runs/fedavg_seed0/run_meta.json", "global"),
          entry_rows("FedPer", "results_v1/runs/fedper_seed0/metrics.json", "results_v1/runs/fedper_seed0/run_meta.json", "personalized"),
-         entry_rows("FedBN", "results_v1/runs/fedbn_seed0/metrics.json", "results_v1/runs/fedbn_seed0/run_meta.json", "personalized")]
+         entry_rows("FedBN", "results_v1/runs/fedbn_seed0/metrics.json", "results_v1/runs/fedbn_seed0/run_meta.json", "personalized"),
+         entry_rows("Ditto", ditto_metrics, ditto_meta, "personalized")]
     if sel["winner"]:
         src = next(e for e in E if e["name"].lower() == sel["winner"])
         E.append({**src, "name": f"Best Personalized FL = {src['name']} (selected by validation; not a separate model)"})

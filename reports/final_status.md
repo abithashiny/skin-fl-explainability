@@ -58,7 +58,8 @@ Note: two test-suite problems early on were environmental (C: drive full); the s
 ## 7. Disk / environment notes
 C: was repeatedly nearly full (0-11 GB free); ~2 GB of my own pytest temp folders on C: were deleted early on. New outputs are on D: (`results_v1/` about 1 GB plus caches). The job chains stop before a new job if C: < 0.4 GB or D: < 20 GB.
 
-## Addendum: study 2 and live demo
-- Study 2 (`reports/study2_report.md`): decorrelating augmentation (AUG) removes 72% (seed 0) / 91% (seed 1) of the baseline's excess ruler effect (recomputed from saved `results_v2/eval/seed*/results.json`); clean AUC retained. The earlier "S2 cost" is within training-seed noise (S2 AUC range 0.050 across baseline retrains).
+## Addendum: study 2, study 3 (personalized FL), and live demo
+- **Study 2** (`reports/study2_report.md`): decorrelating augmentation (AUG) removes 72% (seed 0) / 91% (seed 1) of the baseline's excess ruler effect (recomputed from saved `results_v2/eval/seed*/results.json`); clean AUC retained. The earlier "S2 cost" is within training-seed noise (S2 AUC range 0.050 across baseline retrains).
+- **Study 3 (Personalized FL + AUG)** (`results_v3/eval/perfl_results.json`, `results_v3/eval/perfl_summary.csv`): FedPer vs FedBN selection on validation AUC was **inconclusive** (mean gap 0.028 < 0.03 across runs), so both were carried forward across split seeds 0 and 1. Adding AUG on S6 reduced the S6 ruler effect from `0.164 -> 0.016` (seed 0) and `0.218 -> 0.021` (seed 1) for FedPer, and `0.178 -> 0.002` (seed 0) and `0.262 -> 0.069` (seed 1) for FedBN (all paired 95% CIs exclude zero), while keeping clean S1-S3 AUC within 0.03 of baseline (FedBN S2 thresholded sensitivity/ECE remain poor at threshold 0.5 in both baseline and +AUG).
 - **Not proven:** preservation of clinically meaningful site differences. Only descriptive per-site/prevalence/between-site checks were done, low powered, with simulated shifts and two seeds.
-- Live demo: `demo/app.py` (`.venv\Scripts\python.exe demo\app.py`, then http://127.0.0.1:8765).
+- **Live demo:** `demo/app.py` (`.venv\Scripts\python.exe demo\app.py`, then http://127.0.0.1:8765).

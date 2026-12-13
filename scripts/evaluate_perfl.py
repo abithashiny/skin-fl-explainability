@@ -40,6 +40,8 @@ MARGIN = 0.03
 
 def run_dir(fam, variant, sd):
     if variant == "baseline":
+        if fam == "ditto":
+            return Path("results_v3/runs_perfl_base") / f"{fam}_seed{sd}"
         return Path("results_v1/runs_s6client" if sd == 0 else "results_v3/runs_perfl_base") / f"{fam}_seed{sd}"
     if variant == "aug":
         return Path("results_v3/runs_perfl_aug") / f"{fam}_seed{sd}"
@@ -65,7 +67,7 @@ def mass(h, reg):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/v1_cpu.yaml")
-    ap.add_argument("--seeds", default="0,1")
+    ap.add_argument("--seeds", default="0,1,2,3,4,5,6,7,8,9")
     ap.add_argument("--out", default="results_v3/eval")
     ap.add_argument("--threads", type=int, default=6)
     ap.add_argument("--n-gc", type=int, default=60, help="images per site for Grad-CAM diagnostics")
@@ -98,7 +100,7 @@ def main():
                           "S6": {"n": int(len(y6)), "n_with_ruler": int(has6.sum()), "P(ruler|mal)": float(has6[y6 == 1].mean()), "P(ruler|ben)": float(has6[y6 == 0].mean())},
                           "ruler_on_every_image_for_S1_S3": True}, "models": {}}
         P = {}
-        for fam in ("fedper", "fedbn"):
+        for fam in ("fedper", "fedbn", "ditto"):
             for var in ("baseline", "aug", "noS6"):
                 rd = run_dir(fam, var, sd)
                 if not (rd / "models" / "client_S1.pt").exists():
@@ -150,7 +152,7 @@ def main():
         # ---- paired comparisons on identical test images ----
         res["paired"] = {}
         rng2 = np.random.default_rng(1)
-        for fam in ("fedper", "fedbn"):
+        for fam in ("fedper", "fedbn", "ditto"):
             kb, ka = f"{fam}|baseline", f"{fam}|aug"
             if kb in P and ka in P:
                 r = {}
@@ -176,7 +178,7 @@ def main():
     # ---- selection analysis: validation only ----
     sel = {"rule": f"FedBN (or FedPer) is declared better only if the mean-over-seeds validation gap (mean of S1-S3 validation AUC at the run's selected round) is >= {MARGIN} AND has the same sign in every seed; otherwise inconclusive. Test results are never used.", "rows": []}
     for var, tag in (("noS6", "3-client (no S6)"), ("baseline", "with S6 client")):
-        for sd in (0, 1):
+        for sd in [int(s) for s in a.seeds.split(",")]:
             row = {"setting": tag, "split_seed": sd}
             for fam in ("fedper", "fedbn"):
                 p = run_dir(fam, var, sd) / "history.csv"

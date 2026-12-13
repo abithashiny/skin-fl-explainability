@@ -14,11 +14,11 @@ project:
 
 data:
   isic2019:
-    images_dir: "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC_2019_Training_Input"
-    ground_truth_csv: "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC_2019_Training_GroundTruth.csv"
-    metadata_csv: "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC_2019_Training_Metadata.csv"
-    masks_dir: "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC2018_Task1_Training_GroundTruth"       # optional expert lesion masks (matched by image id)
-    # provenance_csv: "D:/skin_cancer/skin_fl_explainability/ISIC2019/provenance.csv"                         # optional override: columns image,provenance
+    images_dir: "ISIC2019/ISIC_2019_Training_Input"
+    ground_truth_csv: "ISIC2019/ISIC_2019_Training_GroundTruth.csv"
+    metadata_csv: "ISIC2019/ISIC_2019_Training_Metadata.csv"
+    masks_dir: "ISIC2019/ISIC2018_Task1_Training_GroundTruth"       # optional expert lesion masks (matched by image id)
+    # provenance_csv: "ISIC2019/provenance.csv"                         # optional override: columns image,provenance
     malignant_classes: [MEL, BCC, SCC]
     benign_classes: [NV, BKL, DF, VASC]
     ak_policy: exclude            # actinic keratosis is pre-cancerous: exclude | benign | malignant (ask your guide)

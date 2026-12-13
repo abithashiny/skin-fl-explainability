@@ -2,8 +2,8 @@
   "setup": "fedbn",
   "seed": 1,
   "device": "cpu",
-  "train_seconds": 2150.99,
-  "finished_at": "2026-10-29 11:58:10",
+  "train_seconds": 1127.85,
+  "finished_at": "2026-12-11 16:58:41",
   "selection_criterion": "mean over sites of validation ROC-AUC (balanced accuracy if a site has one class); test data never used",
   "budget": {
     "train_samples": 50976,
@@ -35,10 +35,10 @@
     },
     "data": {
       "isic2019": {
-        "images_dir": "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC_2019_Training_Input",
-        "ground_truth_csv": "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC_2019_Training_GroundTruth.csv",
-        "metadata_csv": "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC_2019_Training_Metadata.csv",
-        "masks_dir": "D:/skin_cancer/skin_fl_explainability/ISIC2019/ISIC2018_Task1_Training_GroundTruth",
+        "images_dir": "ISIC2019/ISIC_2019_Training_Input",
+        "ground_truth_csv": "ISIC2019/ISIC_2019_Training_GroundTruth.csv",
+        "metadata_csv": "ISIC2019/ISIC_2019_Training_Metadata.csv",
+        "masks_dir": "ISIC2019/ISIC2018_Task1_Training_GroundTruth",
         "malignant_classes": [
           "MEL",
           "BCC",
@@ -118,7 +118,14 @@
       "seeds": [
         0,
         1,
-        2
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
       ],
       "fractions": [
         0.7,
@@ -182,14 +189,14 @@
     }
   },
   "environment": {
-    "python": "3.11.9",
-    "platform": "Windows-10-10.0.26300-SP0",
-    "torch": "2.14.1+cpu",
-    "torchvision": "0.29.1+cpu",
+    "python": "3.14.5",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "torch": "2.15.0+cpu",
+    "torchvision": "0.29.2+cpu",
     "numpy": "2.4.6",
-    "pandas": "3.0.6",
+    "pandas": "3.1.2",
     "cuda": false,
-    "torch_threads": 12
+    "torch_threads": 8
   },
   "shared_keys_count": 22,
   "total_keys": 122,

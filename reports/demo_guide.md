@@ -1,11 +1,11 @@
 # Demonstration guide
 
 ## LIVE DEMO (start here)
-Main file: `demo/app.py` (dependency-free Python HTTP server; uses the project's torch, matplotlib, Pillow; nothing is trained). From `D:\skin_cancer\skin_fl_explainability`:
+Main file: `demo/app.py` (dependency-free Python HTTP server; uses the project's torch, matplotlib, Pillow; nothing is trained). From the project root:
 ```
-.venv\Scripts\python.exe demopp.py
+.venv\Scripts\python.exe demo\app.py
 ```
-Open http://127.0.0.1:8765 (Ctrl+C stops; other port: `demopp.py 8800`).
+Open http://127.0.0.1:8765 (Ctrl+C stops; other port: `demo\app.py 8800`).
 
 **Five pages** (frontend file `demo/index.html`, served by `demo/app.py`; purple research dashboard, tooltips on metrics, loading indicators, toast messages, empty/error states)
 1. **Image Demo** - upload or pick a sample, press Analyse. Table of all models (clean vs synthetic-ruler: class, P(malignant), signed change, flip); click a row for that model's explanations: image | raw Grad-CAM (fixed colour scale) | overlay (opacity slider), explained class + confidence, warnings, and "What did the ruler change?" (signed/absolute change, flip, ruler-region attribution mass/area on the ruler vs clean image). Controls: explain Predicted / Benign / Malignant class; map layer: study layer (4x4) or exploratory finer layer (8x8).
@@ -27,7 +27,7 @@ Open http://127.0.0.1:8765 (Ctrl+C stops; other port: `demopp.py 8800`).
 - Predicted-class maps by default; the earlier malignant-only maps were empty for most predicted-benign images. Both class maps are returned, so the page can switch classes. Same procedure for both layers (real gradients, ReLU, per-image min-max scaling, bilinear upsampling); the study layer uses the project's reference `grad_cam` (tests compare the helper with it).
 - Maps are coarse because the study layer is 4x4 at 128 px. **A larger input is not used**: on 24 real images, feeding the same checkpoints 160-224 px input changed P(malignant) by 0.055-0.135 on average (max 0.48) and flipped the class on 1-3 images, so it would invalidate the checkpoints' preprocessing and the saved comparisons. The finer 8x8 layer3 view keeps the input at 128 px but is noisier, was never used in a reported result, and is labelled exploratory.
 - Warnings: EMPTY (no positive evidence), NEARLY UNIFORM, EDGE-FOCUSED. Grad-CAM is not a lesion segmentation and is not validated as faithful or clinically meaningful. Single-image values are observations; experiment-level statistics are on page 3.
-- Tests: `.venv\Scripts\python.exe -m pytest tests	est_demo_gradcam.py -q` (9 tests).
+- Tests: `.venv\Scripts\python.exe -m pytest tests\test_demo_gradcam.py -q` (9 tests).
 
 **Checkpoints and results used (all pre-existing)**
 - Personalized: `results_v1/runs/fedper_seed0/models/client_S{1,2,3}.pt`, `results_v1/runs/fedbn_seed0/models/client_S{1,2,3}.pt` (3-client runs, seed 0).
@@ -38,13 +38,13 @@ Open http://127.0.0.1:8765 (Ctrl+C stops; other port: `demopp.py 8800`).
 - Cause of the earlier poor explanations: the demo always explained the *malignant* score. Most images are predicted benign, and for those the malignant map has no positive evidence, so after the ReLU it was entirely empty (34% of 198 test explanations were blank; the predicted-class map was never blank). It was not a preprocessing, layer, gradient or alignment bug: preprocessing matches training (centre crop, bilinear 128 px, ImageNet normalisation; EXIF orientation now also applied), and the demo map equals the project's reference Grad-CAM.
 - Now: the **predicted class** is explained (class and confidence shown) with the project's `grad_cam` (real gradients at the last layer4 block, model in eval mode, ReLU, per-image min-max scaling, bilinear upsampling). Each result shows image | raw heatmap (fixed jet colour scale) | overlay (opacity capped at 0.45), for the original and the ruler image, plus a collapsible malignant-score map (the diagnostic used in the ruler study).
 - Warnings are displayed for EMPTY maps (no positive evidence: not an explanation), NEARLY UNIFORM maps and EDGE-FOCUSED maps. Maps are 4x4 at 128 px, upsampled, so they are coarse; they indicate where the class score is driven, not a lesion segmentation, and are not validated as faithful or clinically meaningful. "Mass in ruler region / area" on a single image is a visual observation; the validated test-set statistics are in tab 3.
-- Tests: `.venv\Scripts\python.exe -m pytest tests	est_demo_gradcam.py -q` (7 tests: target selection, odd image sizes/modes/EXIF, warnings, overlay alignment, ruler determinism, real-checkpoint maps non-empty).
+- Tests: `.venv\Scripts\python.exe -m pytest tests\test_demo_gradcam.py -q` (9 tests covering target selection, odd image sizes/modes/EXIF, warnings, overlay alignment, ruler determinism, real-checkpoint maps non-empty, layer3/layer4 equivalence, and Study 3 perFL schemas).
 
-**How the personalized baseline is chosen:** by validation only: the highest mean-over-sites validation ROC-AUC over rounds (`history.csv`, the same score each run used for its own checkpoint selection); test data is never used. A winner is declared only if the gap is at least 0.03 (about the training-seed spread of per-site AUC measured in this project). Current values: FedPer 0.8019 (round 3), FedBN 0.8173 (round 7), gap 0.015 -> **inconclusive**: both are shown separately and the fifth evaluation entry says "selection inconclusive". One training seed only.
+**How the personalized baseline is chosen:** by validation only: the highest mean-over-sites validation ROC-AUC over rounds (`history.csv`, the same score each run used for its own checkpoint selection); test data is never used. A winner is declared only if the gap is at least 0.03 (about the training-seed spread of per-site AUC measured in this project). Across the 3-client seed 0 run and the with-S6 seed 0/1 runs (`results_v3/eval/perfl_results.json`), the mean gap is 0.028 (< 0.03) -> **inconclusive**: both FedPer and FedBN are carried forward and shown separately.
 
-**Unavailable (missing artifacts, not substituted)**
-- Comparison B (personalized FedPer/FedBN + AUG): no such checkpoints or results exist; only a global FedAvg + AUG model exists and it is shown separately as a global model. It is not evidence that personalized + AUG works.
-- Personalized models have no S4/S5 test results (N/A); the whole-map variant has no seed-1 run (N/A); model size is not stored per run.
+**Repository note (tracked vs. gitignored artifacts):**
+- Tracked in git: source code (`sfx/`, `scripts/`, `demo/`), configs, tests, reports/figures, and Study 3 evaluation JSON/CSV/run logs (`results_v3/`).
+- Gitignored (must be generated locally with the ISIC 2019 dataset): raw images (`ISIC2019/`), preprocessed caches, `.pt` model checkpoints, and `results_v1/` / `results_v2/`. Personalized models have no S4/S5 test results (N/A); the whole-map variant has no seed-1 run (N/A); model size is not stored per run.
 
 **Limits to state:** research prototype, not a medical device; synthetic ruler only (no claim about other artifacts); one training seed for baselines and two split seeds for the ruler study; demo scale (128 px, ~2,500 images/source); S1-S3 are dataset partitions, S4-S6 simulated; preserving site-level metrics does not prove that clinically meaningful site differences are preserved (not shown); the method comparison is for global FedAvg with an S6 client, and AUG needs a known, simulable artifact. Reduction numbers: AUG removes 84% / 86% of the baseline ruler effect (seeds 0/1), equivalently 72% / 91% of the baseline's excess over the no-S6 control ("closure").
 
@@ -100,7 +100,7 @@ python scripts/diagnose_heatmaps.py          # baseline (224 px) models; writes 
 
 ## 5. Tests
 ```
-python -m pytest -q --basetemp=D:/skin_cancer/skin_fl_explainability/.pytest_tmp/run
+python -m pytest -q --basetemp=.pytest_tmp
 ```
 (52 earlier tests plus the consistency tests; the first full run takes about 5 minutes on CPU. `--basetemp` keeps the large temporary files off a full C: drive.)
 

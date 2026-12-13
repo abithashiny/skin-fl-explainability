@@ -1,5 +1,3 @@
-
-@'
 # Python environment
 .venv/
 venv/
@@ -12,11 +10,13 @@ ISIC2019/
 # Temporary files and caches
 .pytest_tmp/
 .pytest_cache/
+.tmp/
+.pip_cache/
 cache/
 cache_v1_128/
 .ipynb_checkpoints/
 
-# Old experiment outputsgit status
+# Experiment outputs (excluded from repo; results_v3 eval/metrics are tracked)
 results/
 results_v1/
 results_v2/
@@ -36,6 +36,3 @@ results_v3/logs/
 # Operating system
 .DS_Store
 Thumbs.db
-'@ | Set-Content -Encoding utf8 .gitignore
-
-git add .gitignore
