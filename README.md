@@ -56,6 +56,13 @@ All three experimental studies were conducted at CPU demo scale (`128x128` px, ~
    - **Overall Best Model (`Ditto`)**: Across 8 seeds, **Ditto** achieved the highest clean AUC (`0.801 ± 0.011` vs. `FedPer` `0.772`, `FedBN` `0.769`), strongest site-specific adaptation (`own-site advantage +0.134` vs. `+0.004` / `+0.039`), lowest baseline ruler shift (`|dP| = 0.061` vs. `0.191` / `0.135`), and better calibration than `FedBN` (`ECE 0.126` vs. `0.303`).
    - **AUG** consistently reduced the ruler-induced probability shift and class flip rates across all three personalized families (`FedPer`, `FedBN`, `Ditto`) while preserving clean AUC.
 
+4. **Study 4 — ConvNeXt-Tiny Backbone Upgrade (`160×160`, CPU)** (`configs/v4_convnext_cpu.yaml`, `configs/v4_convnext_aug_cpu.yaml`)
+   - Upgrading the backbone from `ResNet-18` (`128×128`) to `ConvNeXt-Tiny` (`160×160`, 15–20 rounds on CPU) improved mean test accuracy by **+4% to +6%**:
+     - `FedAvg`: **79.83%** mean acc / **84.89%** ROC-AUC (vs. ResNet-18 `74.52%` / `79.63%`)
+     - `FedPer`: **80.12%** mean acc / **85.40%** ROC-AUC (vs. ResNet-18 `75.76%` / `79.77%`)
+     - `Ditto`: **81.28%** mean acc / **85.40%** ROC-AUC (**81.49%** mean acc with `20r × 2ep + Aug`)
+   - Both backbones are integrated into the interactive dashboard (`demo/app.py` + `demo/index.html`), alongside FL/PL-specific metrics (**Worst-Client AUC**, **Cross-Client Std**, **Gain vs. FedAvg/Local**, **Convergence Speed**, **Brier Score**, **Sensitivity @ 90% Specificity**, **Counterfactual Flip Rate**, and **Randomization Gate ρ**).
+
 For explicit scope limits and unsupported claims, see [final_status.md](reports/final_status.md).
 
 ---

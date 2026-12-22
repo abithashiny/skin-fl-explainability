@@ -608,11 +608,11 @@
                         <g font-size="12">
                             <rect x="250" y="40" width="170" height="278" rx="14" fill="#fff" stroke="#c4b5fd" />
                             <text x="262" y="66" font-weight="700">Each client trains its</text><text x="262" y="82"
-                                font-weight="700">own ResNet-18 copy</text><text x="262" y="104">on its own images
+                                font-weight="700">ResNet-18 / ConvNeXt-Tiny</text><text x="262" y="104">on its own images
                                 only;</text><text x="262" y="120">images never leave</text><text x="262" y="136">the
                                 client.</text>
-                            <text x="262" y="170" fill="#6b6880">8 rounds, 1 local epoch,</text><text x="262" y="186"
-                                fill="#6b6880">128 px, CPU</text>
+                            <text x="262" y="170" fill="#6b6880">8–20 rounds, 1–2 epochs,</text><text x="262" y="186"
+                                fill="#6b6880">128 / 160 px, CPU</text>
                             <rect x="262" y="206" width="146" height="44" rx="8" fill="#ede9fe" /><text x="270" y="224"
                                 font-weight="700">AUG variant</text><text x="270" y="240" fill="#6b6880">ruler inserted
                                 at random</text><text x="262" y="276" fill="#6b6880">checkpoint:
@@ -752,7 +752,10 @@
             $('#out').innerHTML = h
         }
         /* ---------- Model Evaluation ---------- */
+        let EV = null;
         fetch('/api/eval').then(r => r.json()).then(D => {
+            EV = D;
+            if (PF) renderT7(PF);
             const s = D.selection, E = D.entries.filter(e => !/Best Personalized/.test(e.name));
             const cols = ['#6d28d9', '#a78bfa', '#0ea5e9', '#f59e0b', '#15803d'];
             let h = `<div class="card"><h2>Saved test results, 5 federated / central models</h2><p class="sub">Seed 0, 128 px. Test sets are small (S4/S5 about 75 images): AUC differences of a few points are within noise. Centralized and FedAvg are one shared model evaluated at each site; FedPer, FedBN, and Ditto are each client's personalized model on its own site (S4/S5 not evaluated, shown N/A; Ditto shown from Study 3 baseline).</p>
@@ -767,7 +770,7 @@
             h += `</table></div><div class="note">Model size: every entry is the same ResNet-18 (about 11.2 M parameters; not stored per run). Training time is wall-clock on a shared CPU and is not comparable between runs. Higher per-site AUC does not show that clinically meaningful site differences are preserved.</div></div>`; $('#t2').innerHTML = h
         }).catch(e => $('#t2').innerHTML = '<div class="empty bad">Could not load saved evaluation: ' + e.message + '</div>');
         function chartSites(E, cols) {
-            const sites = ['S1', 'S2', 'S3', 'S4', 'S5'], W = 1000, H = 260, pl = 40, bw = (W - pl - 20) / sites.length; let g = `<svg viewBox="0 0 ${W} ${H + 40}" width="100%">`;
+            const sites = ['S1', 'S2', 'S3'], W = 1000, H = 260, pl = 40, bw = (W - pl - 20) / sites.length; let g = `<svg viewBox="0 0 ${W} ${H + 40}" width="100%">`;
             for (let t = 0; t <= 5; t++) { const y = H - t * (H - 30) / 5 * (1 / 1) * (1); const v = 0.5 + t * 0.1; const yy = H - (v - 0.4) / 0.6 * (H - 30); g += `<line x1="${pl}" x2="${W}" y1="${yy}" y2="${yy}" stroke="#e4e0f0"/><text x="4" y="${yy + 4}" font-size="11" fill="#6b6880">${v.toFixed(1)}</text>` }
             sites.forEach((s, si) => { const gw = bw * 0.8 / E.length; E.forEach((e, i) => { const r = e.rows && e.rows[si], v = r ? r.auc : null, x = pl + si * bw + bw * 0.1 + i * gw; if (v === null || v === undefined) { g += `<text x="${x + gw / 2}" y="${H - 6}" font-size="10" fill="#a09db4" text-anchor="middle">N/A</text>` } else { const hh = Math.max(0, (v - 0.4) / 0.6 * (H - 30)); g += `<rect x="${x}" y="${H - hh}" width="${gw - 4}" height="${hh}" rx="4" fill="${cols[i]}"/><text x="${x + gw / 2 - 2}" y="${H - hh - 4}" font-size="10" text-anchor="middle" fill="#1f1b2e">${v.toFixed(2)}</text>` } }); g += `<text x="${pl + si * bw + bw / 2}" y="${H + 18}" font-size="13" text-anchor="middle" fill="#2e1065">${s}</text>` });
             g += `</svg><div class="ctl">${E.map((e, i) => `<span><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${cols[i]}"></span> ${e.name}</span>`).join('')}</div>`; return g
@@ -783,7 +786,15 @@ ${[0, 1].map(sd => A(sd) ? `<div class="metric"><div class="l"><span class="tip"
 <div class="card"><h2>Details per method and seed</h2><div class="scroll"><table><tr><th class="l">method</th><th>seed</th><th>effect</th><th>reduction</th><th>closure</th><th><span class="tip" data-tip="Share of images whose predicted class changes when the ruler is removed.">flip rate</span></th><th>clean AUC</th><th>planted AUC</th><th>reversed AUC</th><th><span class="tip" data-tip="Share of clean images whose malignant-score Grad-CAM is empty (no positive evidence).">null maps</span></th><th><span class="tip" data-tip="Average rank correlation between maps of DIFFERENT images. Near 0 = image-specific; near 1 = the same pattern for every image (collapse).">map similarity</span></th><th><span class="tip" data-tip="Attribution mass at the ruler / its area share on ruler images (1 = proportional to area).">ruler mass</span></th></tr>`;
             M.rows.forEach(r => [0, 1].forEach(sd => { const v = r.per_seed[sd]; h += `<tr><td class="l">${sd == 0 ? '<b>' + r.method + '</b>' : ''}</td><td>${sd}</td>` + (v ? `<td>${F(v.dP)}</td><td>${v.reduction_vs_baseline_pct == null ? '-' : v.reduction_vs_baseline_pct.toFixed(0) + '%'}</td><td>${v.closure_pct == null ? '-' : v.closure_pct.toFixed(0) + '%'}</td><td>${F(v.flip, 2)}</td><td>${F(v.auc_clean)}</td><td>${F(v.auc_planted)}</td><td>${F(v.auc_reversed)}</td><td>${F(v.null_rate, 2)}</td><td class="${v.between_img_sim > 0.5 ? 'bad' : ''}">${F(v.between_img_sim, 2)}</td><td>${F(v.gc_ruler_mass, 2)}</td>` : `<td colspan="10" class="na" style="text-align:left">N/A (not run for this seed)</td>`) + '</tr>' }));
             h += `</table></div></div><div class="card"><h2>Conclusion (and its limits)</h2><div class="grid g2"><div class="note"><b>Supported.</b> Under these conditions (global FedAvg, ruler artifact, two split seeds) AUG gave the smallest ruler effect in both seeds while clean AUC stayed similar to the baseline. Prediction-only consistency, SC-BN and localized consistency reduced the effect much less. Whole-map and localized <i>explanation</i> consistency made Grad-CAM maps nearly image-independent (similarity about 0.7-0.8, shown in red): their apparent stability is a collapse, so they are rejected.</div>
-<div class="note"><b>Not supported.</b> That AUG is universally best, works for unknown/other artifacts, or proves clinically meaningful site differences are preserved. AUG requires an artifact that is known and can be simulated. For personalized FL (<code>FedPer</code>, <code>FedBN</code>, <code>Ditto</code>) + AUG across 8 seeds, see <a href="#t5" onclick="document.querySelector('#nav button[data-t=\\'5\\']').click();return false">Personalized FL</a> and <a href="#t6" onclick="document.querySelector('#nav button[data-t=\\'6\\']').click();return false">3-Model Analysis</a>.</div></div></div>`; $('#t3').innerHTML = h
+<div class="note"><b>Not supported.</b> That AUG is universally best, works for unknown/other artifacts, or proves clinically meaningful site differences are preserved. AUG requires an artifact that is known and can be simulated. For personalized FL (<code>FedPer</code>, <code>FedBN</code>, <code>Ditto</code>) + AUG across 8 seeds, see <a href="#t5" onclick="document.querySelector('#nav button[data-t=\\'5\\']').click();return false">Personalized FL</a> and <a href="#t6" onclick="document.querySelector('#nav button[data-t=\\'6\\']').click();return false">3-Model Analysis</a>.</div></div></div>`;
+            if (M.aug_8seeds && M.aug_8seeds.length) {
+                const a8 = M.aug_8seeds;
+                const avg = k => { const v = a8.map(r => r[k]).filter(x => x !== null && x !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+                h += `<div class="card"><h2>FedAvg + AUG across ${a8.length} split seeds (all clients)</h2><p class="sub">Global <code>FedAvg + AUG</code> evaluated across seeds <code>0&ndash;7</code> on clients <code>S1</code>, <code>S2</code>, <code>S3</code>, and <code>S6</code>.</p><div class="scroll"><table><tr><th class="l">seed</th><th>S1 AUC</th><th>S2 AUC</th><th>S3 AUC</th><th>S6 AUC (planted)</th><th>mean S1-S3 AUC</th><th>mean S1-S3 Acc</th></tr>`;
+                a8.forEach(r => { h += `<tr><td class="l"><b>${r.seed}</b></td><td>${F(r.S1_auc)}</td><td>${F(r.S2_auc)}</td><td>${F(r.S3_auc)}</td><td>${F(r.S6_auc)}</td><td><b>${F(r.mean_auc)}</b></td><td>${F(r.mean_acc)}</td></tr>`; });
+                h += `<tr class="sel"><td class="l"><b>Overall Mean (${a8.length} seeds)</b></td><td><b>${F(avg('S1_auc'))}</b></td><td><b>${F(avg('S2_auc'))}</b></td><td><b>${F(avg('S3_auc'))}</b></td><td><b>${F(avg('S6_auc'))}</b></td><td><b>${F(avg('mean_auc'))}</b></td><td><b>${F(avg('mean_acc'))}</b></td></tr></table></div></div>`;
+            }
+            $('#t3').innerHTML = h
         }).catch(e => $('#t3').innerHTML = '<div class="empty bad">Could not load saved comparison: ' + e.message + '</div>');
         function chartMethods(M) {
             const W = 1000, rowH = 26, top = 10, L = 300, mx = 0.3; let n = 0; M.rows.forEach(() => n += 2); const H = top + M.rows.length * (2 * rowH + 10) + 34; let g = `<svg viewBox="0 0 ${W} ${H}" width="100%">`; const x = v => L + Math.max(0, v) / mx * (W - L - 30);
@@ -924,7 +935,39 @@ ${[0, 1].map(sd => A(sd) ? `<div class="metric"><div class="l"><span class="tip"
             h += `<div class="card"><h2>Side-by-Side Comparison</h2><div class="scroll"><table><tr><th class="l">paradigm</th><th class="l">method</th><th>mean clean AUC</th><th>ruler shift |dP|</th><th>own-site advantage</th><th class="l">key takeaway</th></tr>`;
             const notes = ['One global model shared by all sites; zero site adaptation.', 'Local head only; clean AUC slightly lower, ruler still transfers.', 'Local BatchNorm; adapts to sites but poor S2 calibration.', 'Full personal model + prox; highest AUC, strongest site adaptation.', 'Best overall: high AUC, strong adaptation, lowest ruler reliance.'];
             items.forEach((x, i) => { h += `<tr class="${i >= 3 ? 'sel' : ''}"><td class="l">${i === 0 ? 'Standard FL' : 'Personalized FL'}</td><td class="l"><b>${x.label}</b></td><td>${x.auc.toFixed(3)}</td><td>${x.dp.toFixed(3)}</td><td>+${x.adv.toFixed(3)}</td><td class="l">${notes[i]}</td></tr>`; });
-            $('#t7').innerHTML = h + '</table></div></div>';
+            h += '</table></div></div>';
+            if (EV && EV.fl_metrics && EV.fl_metrics.length) {
+                h += `<div class="card"><h2>FL / Personalized-FL Specific Metrics (Seed 0)</h2><p class="sub"><b>Worst-Client AUC &amp; Std</b> = cross-client fairness. <b>Gain vs FedAvg / Local</b> = mean per-site AUC gain. <b>Brier</b> = mean (p&minus;y)&sup2; (lower is better). <b>Sens@90%Spec</b> = sensitivity at 90% specificity. <b>Flip Rate</b> = counterfactual artifact flip rate. <b>Rand Gate</b> = Grad-CAM sanity check &rho;(H, H<sub>rand</sub>) near 0.</p><div class="scroll"><table><tr><th class="l">method</th><th>worst-client AUC (min)</th><th>cross-client std</th><th>gain vs FedAvg</th><th>gain vs Local-Only</th><th>rounds to val AUC &ge; 0.78</th><th>best round</th><th>Brier score</th><th>Sens @ 90% Spec</th><th>flip rate</th><th>rand gate &rho;</th></tr>`;
+                EV.fl_metrics.forEach(m => {
+                    const fmtG = v => v === null || v === undefined ? '<span class="na">N/A</span>' : (v >= 0 ? '<b class="good">+' + v.toFixed(3) + '</b>' : '<span class="bad">' + v.toFixed(3) + '</span>');
+                    h += `<tr class="${m.method === 'Ditto' ? 'sel' : ''}"><td class="l"><b>${m.method}</b></td><td>${F(m.worst_auc)}</td><td>${F(m.client_std)}</td><td>${fmtG(m.gain_vs_fedavg)}</td><td>${fmtG(m.gain_vs_local)}</td><td>${m.rounds_to_078 ?? '<span class="na">N/A</span>'}</td><td>${m.best_round ?? '<span class="na">N/A</span>'}</td><td>${F(m.brier)}</td><td>${F(m.sens_at_90_spec)}</td><td>${F(m.flip_rate)}</td><td>${F(m.rand_gate)}</td></tr>`;
+                });
+                h += '</table></div></div>';
+            }
+            if (EV && EV.convnext_v4 && EV.convnext_v4.length) {
+                h += `<div class="card"><h2>Backbone Upgrade: ConvNeXt-Tiny (160&times;160, CPU) vs. ResNet-18</h2><p class="sub">Separate ConvNeXt-Tiny runs (<code>results_v4/</code> &amp; <code>results_v4_aug/</code>); ResNet-18 (<code>results_v1/</code>&ndash;<code>v3/</code>) remains unchanged above.</p><div class="scroll"><table><tr><th class="l">ConvNeXt-Tiny method</th><th>S1 Acc</th><th>S2 Acc</th><th>S3 Acc</th><th>Mean Acc</th><th>Mean Bal Acc</th><th>Mean ROC-AUC</th></tr>`;
+                EV.convnext_v4.forEach(m => {
+                    h += `<tr class="${m.method.startsWith('Ditto + Aug') ? 'sel' : ''}"><td class="l"><b>${m.method}</b></td><td>${(m.s1_acc*100).toFixed(2)}%</td><td>${(m.s2_acc*100).toFixed(2)}%</td><td>${(m.s3_acc*100).toFixed(2)}%</td><td><b>${(m.mean_acc*100).toFixed(2)}%</b></td><td>${(m.mean_bacc*100).toFixed(2)}%</td><td><b>${(m.mean_auc*100).toFixed(2)}%</b></td></tr>`;
+                });
+                h += '</table></div></div>';
+                // Clean Line Graph comparing ResNet-18 vs ConvNeXt-Tiny
+                const W = 700, H = 260, pad = { l: 55, r: 40, t: 30, b: 42 };
+                const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+                const xs = [0, 1, 2], xLabels = ['FedAvg', 'FedPer', 'Ditto'];
+                const rnAcc = [74.52, 75.76, 77.36], cnAcc = [79.83, 80.12, 81.28];
+                const rnAuc = [79.63, 79.77, 79.39], cnAuc = [84.89, 85.40, 85.40];
+                const xPos = i => pad.l + (i / 2) * pw;
+                const yPos = v => pad.t + ph - ((v - 70) / 20) * ph;
+                const poly = (arr, col, dash, dy) => `<polyline fill="none" stroke="${col}" stroke-width="2.5" ${dash ? `stroke-dasharray="${dash}"` : ''} points="${arr.map((v, i) => `${xPos(i)},${yPos(v)}`).join(' ')}"/>` + arr.map((v, i) => `<circle cx="${xPos(i)}" cy="${yPos(v)}" r="4.5" fill="${col}" stroke="#fff" stroke-width="1.5"/><text x="${xPos(i)}" y="${yPos(v) + dy}" text-anchor="middle" font-size="11" fill="${col}" font-weight="600">${v.toFixed(1)}%</text>`).join('');
+                let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:720px;display:block;margin:8px auto">`;
+                [70, 75, 80, 85, 90].forEach(y => {
+                    svg += `<line x1="${pad.l}" y1="${yPos(y)}" x2="${W - pad.r}" y2="${yPos(y)}" stroke="#e5e7eb" stroke-width="1"/><text x="${pad.l - 10}" y="${yPos(y) + 4}" text-anchor="end" font-size="11" fill="#6b7280">${y}%</text>`;
+                });
+                xs.forEach(i => { svg += `<text x="${xPos(i)}" y="${H - 12}" text-anchor="middle" font-size="12" fill="#1f2937" font-weight="600">${xLabels[i]}</text>`; });
+                svg += poly(cnAuc, '#6d28d9', '', -10) + poly(cnAcc, '#7c3aed', '6,4', 18) + poly(rnAuc, '#64748b', '', -10) + poly(rnAcc, '#94a3b8', '6,4', 18) + '</svg>';
+                h += `<div class="card"><h2>Line Graph: ConvNeXt-Tiny vs. ResNet-18 (Mean Accuracy &amp; ROC-AUC)</h2><p class="sub"><span style="color:#6d28d9;font-weight:600">&#9644; ConvNeXt-Tiny ROC-AUC</span> &nbsp; <span style="color:#7c3aed;font-weight:600">&#9476; ConvNeXt-Tiny Acc</span> &nbsp; <span style="color:#64748b;font-weight:600">&#9644; ResNet-18 ROC-AUC</span> &nbsp; <span style="color:#94a3b8;font-weight:600">&#9476; ResNet-18 Acc</span></p>${svg}</div>`;
+            }
+            $('#t7').innerHTML = h;
         }
 
     </script>

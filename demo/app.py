@@ -24,7 +24,11 @@ from PIL import Image
 S = 128
 SELECTION_MARGIN = 0.03   # mean-validation-AUC gap needed to call a winner (about the training-seed spread of per-site AUC measured in study 2)
 GLOBAL_MODELS = {"baseline (FedAvg + S6 client)": "results_v1/runs_s6client/fedavg_seed0/models/global.pt",
-                 "control (FedAvg, no S6 client)": "results_v1/runs/fedavg_seed0/models/global.pt"}
+                 "AUG (decorrelating augmentation, global FedAvg)": "results_v2/runs_aug/fedavg_seed0/models/global.pt",
+                 "control (FedAvg, no S6 client)": "results_v1/runs/fedavg_seed0/models/global.pt",
+                 "[ConvNeXt-Tiny] FedAvg (160px)": "results_v4/runs/fedavg_seed0/models/global.pt",
+                 "[ConvNeXt-Tiny] FedPer S1 (160px)": "results_v4/runs/fedper_seed0/models/client_S1.pt",
+                 "[ConvNeXt-Tiny] Ditto S1 (160px)": "results_v4/runs/ditto_seed0/models/client_S1.pt"}
 _models = {}
 
 
@@ -35,8 +39,17 @@ def load(path):
     if path not in _models:
         import torch
         torch.set_num_threads(4)
-        from sfx.train.registry import load_model_file
-        _models[path] = load_model_file(p)
+        ckpt = torch.load(p, map_location="cpu", weights_only=False)
+        sd = ckpt.get("state_dict", ckpt)
+        if any(k.startswith("_cn_features.") for k in sd):
+            from sfx.models.resnet import SkinNet
+            m = SkinNet(pretrained=False, n_sites=ckpt.get("n_sites", 0), site_dim=ckpt.get("site_dim", 8), backbone="convnext_tiny")
+            m.load_state_dict(sd)
+            m.eval()
+            _models[path] = m
+        else:
+            from sfx.train.registry import load_model_file
+            _models[path] = load_model_file(p)
     return _models[path]
 
 
@@ -194,7 +207,7 @@ def explain(model, arr, target, region=None, layer="layer4"):
         p = torch.softmax(model(x, None), 1)[0]
     pred = int(p.argmax())
     cls = {"malignant": 1, "benign": 0}.get(target, pred)
-    if layer == "layer3":
+    if layer == "layer3" and hasattr(model, "layer3"):
         h = grad_cam_layer(model, x, cls, model.layer3[-1])[0].numpy()
     else:
         h = grad_cam(model, x, None, target)[0].numpy()
@@ -314,7 +327,68 @@ def evaluation():
         E.append({**src, "name": f"Best Personalized FL = {src['name']} (selected by validation; not a separate model)"})
     else:
         E.append({"name": "Best Personalized FL (FedPer vs FedBN): selection INCONCLUSIVE", "available": False, "rows": [], "note": f"validation gap {sel.get('gap', float('nan')):.3f} < {SELECTION_MARGIN}; no winner declared"})
-    return {"entries": E, "selection": sel}
+    # FL / PL-specific metrics: Worst-Client AUC, Personalization Gain over FedAvg & Local, Convergence Speed
+    import csv
+    fl_m = []
+    fedavg_s = {r["site"]: r["auc"] for r in E[1]["rows"]} if E[1]["available"] else {}
+    loc_mj = jload("results_v1/runs/local_seed0/metrics.json") or {}
+    local_s = {s: loc_mj[s]["test_by_site"][s]["auc"] for s in ("S1", "S2", "S3") if s in loc_mj}
+    hist_paths = {
+        "FedAvg": "results_v1/runs/fedavg_seed0/history.csv",
+        "FedPer": "results_v1/runs/fedper_seed0/history.csv",
+        "FedBN": "results_v1/runs/fedbn_seed0/history.csv",
+        "Ditto": "results_v3/runs_perfl_base/ditto_seed0/history.csv",
+    }
+    for e in E:
+        if e["name"] not in hist_paths or not e["available"]:
+            continue
+        aucs = [r["auc"] for r in e["rows"][:3] if r["auc"] is not None]
+        hp = ROOT / hist_paths[e["name"]]
+        best_r, conv_r = e.get("best_round"), None
+        if hp.exists():
+            rows = list(csv.DictReader(open(hp)))
+            for r in rows:
+                if float(r["mean_val_auc"]) >= 0.78:
+                    conv_r = int(r["round"])
+                    break
+        s_map = {r["site"]: r["auc"] for r in e["rows"][:3] if r["auc"] is not None}
+        g_fa = float(np.mean([s_map[s] - fedavg_s[s] for s in s_map if s in fedavg_s])) if fedavg_s else None
+        g_loc = float(np.mean([s_map[s] - local_s[s] for s in s_map if s in local_s])) if local_s else None
+        ex = (jload("results_v1/pl_extra_metrics.json") or {}).get(e["name"], {})
+        fl_m.append({
+            "method": e["name"],
+            "worst_auc": float(min(aucs)) if aucs else None,
+            "client_std": float(np.std(aucs)) if aucs else None,
+            "gain_vs_fedavg": g_fa,
+            "gain_vs_local": g_loc,
+            "best_round": best_r,
+            "rounds_to_078": conv_r,
+            "brier": ex.get("brier"),
+            "sens_at_90_spec": ex.get("sens_at_90_spec"),
+            "flip_rate": ex.get("flip_rate"),
+            "rand_gate": ex.get("rand_gate"),
+        })
+    convnext_v4 = []
+    for label, path in [
+        ("FedAvg (160px)", "results_v4/runs/fedavg_seed0/metrics.json"),
+        ("FedPer (160px)", "results_v4/runs/fedper_seed0/metrics.json"),
+        ("Ditto (160px)", "results_v4/runs/ditto_seed0/metrics.json"),
+        ("Ditto + Aug (20r x 2ep, 160px)", "results_v4_aug/runs/ditto_seed0/metrics.json"),
+    ]:
+        mj = jload(path)
+        if not mj:
+            continue
+        bc = mj.get("by_client", {})
+        sites = [bc[s]["test_by_site"][s] for s in ("S1", "S2", "S3") if s in bc and s in bc[s].get("test_by_site", {})]
+        if len(sites) == 3:
+            convnext_v4.append({
+                "method": label,
+                "s1_acc": sites[0]["accuracy"], "s2_acc": sites[1]["accuracy"], "s3_acc": sites[2]["accuracy"],
+                "mean_acc": float(np.mean([x["accuracy"] for x in sites])),
+                "mean_bacc": float(np.mean([x["balanced_accuracy"] for x in sites])),
+                "mean_auc": float(np.mean([x["auc"] for x in sites])),
+            })
+    return {"entries": E, "selection": sel, "fl_metrics": fl_m, "convnext_v4": convnext_v4}
 
 
 ARMS = [("Baseline FedAvg (+S6 client)", "baseline (FedAvg+S6)"), ("Prediction-only consistency", "pred-only SC"), ("Whole-map explanation consistency", "whole-map-expl. SC"),
@@ -342,6 +416,27 @@ def methods():
         out["rows"].append(row)
     ctrl = {sd: R[sd]["objective1"]["control (no S6 client)"]["dP_ruler_added"]["mean"] for sd in (0, 1) if R[sd]}
     out["control_dP"] = ctrl
+    aug8 = []
+    for sd in range(8):
+        mj = jload(f"results_v2/runs_aug/fedavg_seed{sd}/metrics.json")
+        if not mj:
+            continue
+        c0 = next(iter(mj["by_client"].values()))
+        tbs = c0["test_by_site"]
+        ar = c0.get("artifact_reliance") or {}
+        dp_info = ar.get("dP_only_images_with_artifact") or {}
+        aug8.append({
+            "seed": sd,
+            "S1_auc": tbs.get("S1", {}).get("auc"),
+            "S2_auc": tbs.get("S2", {}).get("auc"),
+            "S3_auc": tbs.get("S3", {}).get("auc"),
+            "S6_auc": tbs.get("S6", {}).get("auc"),
+            "mean_auc": float(np.mean([tbs[s]["auc"] for s in ("S1", "S2", "S3") if s in tbs])),
+            "mean_acc": float(np.mean([tbs[s]["accuracy"] for s in ("S1", "S2", "S3") if s in tbs])),
+            "dP_ruler": dp_info.get("mean"),
+            "flip": ar.get("pred_flip_rate_when_artifact_removed(images with artifact)"),
+        })
+    out["aug_8seeds"] = aug8
     return out
 
 
