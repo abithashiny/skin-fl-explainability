@@ -950,22 +950,37 @@ ${[0, 1].map(sd => A(sd) ? `<div class="metric"><div class="l"><span class="tip"
                     h += `<tr class="${m.method.startsWith('Ditto + Aug') ? 'sel' : ''}"><td class="l"><b>${m.method}</b></td><td>${(m.s1_acc*100).toFixed(2)}%</td><td>${(m.s2_acc*100).toFixed(2)}%</td><td>${(m.s3_acc*100).toFixed(2)}%</td><td><b>${(m.mean_acc*100).toFixed(2)}%</b></td><td>${(m.mean_bacc*100).toFixed(2)}%</td><td><b>${(m.mean_auc*100).toFixed(2)}%</b></td></tr>`;
                 });
                 h += '</table></div></div>';
-                // Clean Line Graph comparing ResNet-18 vs ConvNeXt-Tiny
-                const W = 700, H = 260, pad = { l: 55, r: 40, t: 30, b: 42 };
+                // 3 separate clean line graphs: FedAvg, FedPer, Ditto (ResNet-18 -> ConvNeXt-Tiny)
+                const panels = [
+                    { name: 'FedAvg', rnAcc: 74.52, cnAcc: 79.83, rnAuc: 79.63, cnAuc: 84.89 },
+                    { name: 'FedPer', rnAcc: 75.76, cnAcc: 80.12, rnAuc: 79.77, cnAuc: 85.40 },
+                    { name: 'Ditto',  rnAcc: 77.36, cnAcc: 81.28, rnAuc: 79.39, cnAuc: 85.40 },
+                ];
+                const W = 260, H = 200, pad = { l: 42, r: 28, t: 24, b: 36 };
                 const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
-                const xs = [0, 1, 2], xLabels = ['FedAvg', 'FedPer', 'Ditto'];
-                const rnAcc = [74.52, 75.76, 77.36], cnAcc = [79.83, 80.12, 81.28];
-                const rnAuc = [79.63, 79.77, 79.39], cnAuc = [84.89, 85.40, 85.40];
-                const xPos = i => pad.l + (i / 2) * pw;
                 const yPos = v => pad.t + ph - ((v - 70) / 20) * ph;
-                const poly = (arr, col, dash, dy) => `<polyline fill="none" stroke="${col}" stroke-width="2.5" ${dash ? `stroke-dasharray="${dash}"` : ''} points="${arr.map((v, i) => `${xPos(i)},${yPos(v)}`).join(' ')}"/>` + arr.map((v, i) => `<circle cx="${xPos(i)}" cy="${yPos(v)}" r="4.5" fill="${col}" stroke="#fff" stroke-width="1.5"/><text x="${xPos(i)}" y="${yPos(v) + dy}" text-anchor="middle" font-size="11" fill="${col}" font-weight="600">${v.toFixed(1)}%</text>`).join('');
-                let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:720px;display:block;margin:8px auto">`;
-                [70, 75, 80, 85, 90].forEach(y => {
-                    svg += `<line x1="${pad.l}" y1="${yPos(y)}" x2="${W - pad.r}" y2="${yPos(y)}" stroke="#e5e7eb" stroke-width="1"/><text x="${pad.l - 10}" y="${yPos(y) + 4}" text-anchor="end" font-size="11" fill="#6b7280">${y}%</text>`;
+                const x0 = pad.l + 12, x1 = W - pad.r - 12;
+                let grid = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:10px">';
+                panels.forEach(p => {
+                    let s = `<div style="border:1px solid #e5e7eb;border-radius:10px;padding:10px;background:#fafafa"><div style="font-weight:700;font-size:13px;color:#1f2937;text-align:center;margin-bottom:4px">${p.name}</div><svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block">`;
+                    [70, 75, 80, 85, 90].forEach(y => {
+                        s += `<line x1="${pad.l}" y1="${yPos(y)}" x2="${W - pad.r}" y2="${yPos(y)}" stroke="#e5e7eb" stroke-width="1"/><text x="${pad.l - 6}" y="${yPos(y) + 3}" text-anchor="end" font-size="9.5" fill="#6b7280">${y}%</text>`;
+                    });
+                    s += `<text x="${x0}" y="${H - 10}" text-anchor="middle" font-size="10" fill="#4b5563" font-weight="600">ResNet-18</text>`;
+                    s += `<text x="${x1}" y="${H - 10}" text-anchor="middle" font-size="10" fill="#4b5563" font-weight="600">ConvNeXt</text>`;
+                    // ROC-AUC line (solid purple)
+                    s += `<line x1="${x0}" y1="${yPos(p.rnAuc)}" x2="${x1}" y2="${yPos(p.cnAuc)}" stroke="#6d28d9" stroke-width="2.5"/>`;
+                    s += `<circle cx="${x0}" cy="${yPos(p.rnAuc)}" r="4" fill="#6d28d9" stroke="#fff" stroke-width="1.5"/><text x="${x0}" y="${yPos(p.rnAuc) - 8}" text-anchor="middle" font-size="10" fill="#6d28d9" font-weight="700">${p.rnAuc.toFixed(1)}%</text>`;
+                    s += `<circle cx="${x1}" cy="${yPos(p.cnAuc)}" r="4" fill="#6d28d9" stroke="#fff" stroke-width="1.5"/><text x="${x1}" y="${yPos(p.cnAuc) - 8}" text-anchor="middle" font-size="10" fill="#6d28d9" font-weight="700">${p.cnAuc.toFixed(1)}%</text>`;
+                    // Accuracy line (dashed teal/blue)
+                    s += `<line x1="${x0}" y1="${yPos(p.rnAcc)}" x2="${x1}" y2="${yPos(p.cnAcc)}" stroke="#0ea5e9" stroke-width="2.5" stroke-dasharray="5,3"/>`;
+                    s += `<circle cx="${x0}" cy="${yPos(p.rnAcc)}" r="4" fill="#0ea5e9" stroke="#fff" stroke-width="1.5"/><text x="${x0}" y="${yPos(p.rnAcc) + 15}" text-anchor="middle" font-size="10" fill="#0284c7" font-weight="700">${p.rnAcc.toFixed(1)}%</text>`;
+                    s += `<circle cx="${x1}" cy="${yPos(p.cnAcc)}" r="4" fill="#0ea5e9" stroke="#fff" stroke-width="1.5"/><text x="${x1}" y="${yPos(p.cnAcc) + 15}" text-anchor="middle" font-size="10" fill="#0284c7" font-weight="700">${p.cnAcc.toFixed(1)}%</text>`;
+                    s += '</svg></div>';
+                    grid += s;
                 });
-                xs.forEach(i => { svg += `<text x="${xPos(i)}" y="${H - 12}" text-anchor="middle" font-size="12" fill="#1f2937" font-weight="600">${xLabels[i]}</text>`; });
-                svg += poly(cnAuc, '#6d28d9', '', -10) + poly(cnAcc, '#7c3aed', '6,4', 18) + poly(rnAuc, '#64748b', '', -10) + poly(rnAcc, '#94a3b8', '6,4', 18) + '</svg>';
-                h += `<div class="card"><h2>Line Graph: ConvNeXt-Tiny vs. ResNet-18 (Mean Accuracy &amp; ROC-AUC)</h2><p class="sub"><span style="color:#6d28d9;font-weight:600">&#9644; ConvNeXt-Tiny ROC-AUC</span> &nbsp; <span style="color:#7c3aed;font-weight:600">&#9476; ConvNeXt-Tiny Acc</span> &nbsp; <span style="color:#64748b;font-weight:600">&#9644; ResNet-18 ROC-AUC</span> &nbsp; <span style="color:#94a3b8;font-weight:600">&#9476; ResNet-18 Acc</span></p>${svg}</div>`;
+                grid += '</div>';
+                h += `<div class="card"><h2>ResNet-18 &rarr; ConvNeXt-Tiny Progression (FedAvg, FedPer, Ditto)</h2><p class="sub"><span style="color:#6d28d9;font-weight:600">&#9644; Mean ROC-AUC</span> &nbsp;&nbsp; <span style="color:#0284c7;font-weight:600">&#9476; Mean Accuracy</span></p>${grid}</div>`;
             }
             $('#t7').innerHTML = h;
         }
