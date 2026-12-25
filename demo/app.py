@@ -388,7 +388,15 @@ def evaluation():
                 "mean_bacc": float(np.mean([x["balanced_accuracy"] for x in sites])),
                 "mean_auc": float(np.mean([x["auc"] for x in sites])),
             })
-    return {"entries": E, "selection": sel, "fl_metrics": fl_m, "convnext_v4": convnext_v4}
+    v4_curves = {}
+    for label, hp in [
+        ("FedAvg", ROOT / "results_v4/runs/fedavg_seed0/history.csv"),
+        ("FedPer", ROOT / "results_v4/runs/fedper_seed0/history.csv"),
+        ("Ditto", ROOT / "results_v4/runs/ditto_seed0/history.csv"),
+    ]:
+        if hp.exists():
+            v4_curves[label] = [float(r["mean_val_auc"]) * 100 for r in csv.DictReader(open(hp))]
+    return {"entries": E, "selection": sel, "fl_metrics": fl_m, "convnext_v4": convnext_v4, "v4_curves": v4_curves}
 
 
 ARMS = [("Baseline FedAvg (+S6 client)", "baseline (FedAvg+S6)"), ("Prediction-only consistency", "pred-only SC"), ("Whole-map explanation consistency", "whole-map-expl. SC"),
