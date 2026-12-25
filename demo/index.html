@@ -1061,6 +1061,17 @@ ${[0, 1].map(sd => A(sd) ? `<div class="metric"><div class="l"><span class="tip"
                 });
                 gsvg += '</svg>';
                 h += `<div class="card"><h2>Backbone Gain (+&Delta;%): ConvNeXt-Tiny over ResNet-18</h2><p class="sub"><span style="color:#0284c7;font-weight:600">&#9632; Accuracy Gain (+&Delta;%)</span> &nbsp;&nbsp; <span style="color:#6d28d9;font-weight:600">&#9632; ROC-AUC Gain (+&Delta;%)</span></p>${gsvg}</div>`;
+                // 6. Calibration, Clinical Operating-Point & Cross-Site Fairness: ResNet-18 vs ConvNeXt-Tiny
+                if (EV.convnext_extra && Object.keys(EV.convnext_extra).length) {
+                    const rnMap = {};
+                    (EV.fl_metrics || []).forEach(m => { rnMap[m.method] = m; });
+                    h += `<div class="card"><h2>Calibration, Clinical Operating-Point &amp; Cross-Site Fairness: ResNet-18 vs. ConvNeXt-Tiny</h2><p class="sub">Direct side-by-side comparison of <b>Brier Score</b> (lower = better), <b>ECE</b> (lower = better), <b>Sens @ 90% Spec</b> (higher = better), <b>Worst-Client AUC</b> (higher = fairer), and <b>Cross-Client Std</b> (lower = fairer).</p><div class="scroll"><table><tr><th class="l">method</th><th>ResNet-18 Brier</th><th>ConvNeXt Brier</th><th>ConvNeXt ECE</th><th>ResNet-18 Sens@90%Spec</th><th>ConvNeXt Sens@90%Spec</th><th>ResNet-18 Worst AUC</th><th>ConvNeXt Worst AUC</th><th>ResNet-18 Std</th><th>ConvNeXt Std</th></tr>`;
+                    ['FedAvg', 'FedPer', 'Ditto'].forEach(m => {
+                        const r = rnMap[m] || {}, c = EV.convnext_extra[m] || {};
+                        h += `<tr class="${m === 'Ditto' ? 'sel' : ''}"><td class="l"><b>${m}</b></td><td>${F(r.brier)}</td><td><b>${F(c.brier)}</b></td><td>${F(c.ece)}</td><td>${r.sens_at_90_spec !== undefined ? (r.sens_at_90_spec*100).toFixed(1)+'%' : 'N/A'}</td><td><b class="good">${c.sens_at_90_spec !== undefined ? (c.sens_at_90_spec*100).toFixed(1)+'%' : 'N/A'}</b></td><td>${F(r.worst_auc)}</td><td><b class="good">${F(c.worst_auc)}</b></td><td>${F(r.client_std)}</td><td>${F(c.client_std)}</td></tr>`;
+                    });
+                    h += '</table></div></div>';
+                }
             }
             $('#t7').innerHTML = h;
         }

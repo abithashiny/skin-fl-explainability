@@ -396,7 +396,8 @@ def evaluation():
     ]:
         if hp.exists():
             v4_curves[label] = [float(r["mean_val_auc"]) * 100 for r in csv.DictReader(open(hp))]
-    return {"entries": E, "selection": sel, "fl_metrics": fl_m, "convnext_v4": convnext_v4, "v4_curves": v4_curves}
+    convnext_extra = jload("results_v4/convnext_extra_metrics.json") or {}
+    return {"entries": E, "selection": sel, "fl_metrics": fl_m, "convnext_v4": convnext_v4, "v4_curves": v4_curves, "convnext_extra": convnext_extra}
 
 
 ARMS = [("Baseline FedAvg (+S6 client)", "baseline (FedAvg+S6)"), ("Prediction-only consistency", "pred-only SC"), ("Whole-map explanation consistency", "whole-map-expl. SC"),
