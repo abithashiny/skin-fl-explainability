@@ -63,6 +63,12 @@ All three experimental studies were conducted at CPU demo scale (`128x128` px, ~
      - `Ditto`: **81.28%** mean acc / **85.40%** ROC-AUC (**81.49%** mean acc with `20r × 2ep + Aug`)
    - Both backbones are integrated into the interactive dashboard (`demo/app.py` + `demo/index.html`), alongside FL/PL-specific metrics (**Worst-Client AUC**, **Cross-Client Std**, **Gain vs. FedAvg/Local**, **Convergence Speed**, **Brier Score**, **Sensitivity @ 90% Specificity**, **Counterfactual Flip Rate**, and **Randomization Gate ρ**).
 
+5. **Study 5 — ConvNeXt-Tiny Full-Dataset GPU (`224×224`, RTX 4060)** (`configs/v5_convnext_gpu.yaml`)
+   - Training on the full ISIC 2019 dataset (`6,941` S1 / `4,885` S2 / `2,029` S3) at native `224×224` resolution for `15` rounds on an NVIDIA RTX 4060 Laptop GPU achieved:
+     - `FedAvg`: **81.71%** mean acc / **88.43%** ROC-AUC (`S1: 88.50%`, `S2: 76.95%`, `S3: 79.68%`)
+     - `FedPer`: **81.56%** mean acc / **87.47%** ROC-AUC (`S1: 89.85%`, `S2: 73.77%`, `S3: 81.05%`)
+     - `Ditto`: **81.58%** mean acc / **87.90%** ROC-AUC (`S1: 90.18%`, `S2: 74.64%`, `S3: 79.91%`, peak val AUC **90.53%**)
+
 For explicit scope limits and unsupported claims, see [final_status.md](reports/final_status.md).
 
 ---

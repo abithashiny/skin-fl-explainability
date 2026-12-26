@@ -1002,6 +1002,28 @@ ${[0, 1].map(sd => A(sd) ? `<div class="metric"><div class="l"><span class="tip"
                     csvg += '</svg>';
                     h += `<div class="card"><h2>Convergence Curves: Validation ROC-AUC vs. FL Round (ConvNeXt-Tiny)</h2><p class="sub"><span style="color:#64748b;font-weight:600">&#9644; FedAvg</span> &nbsp;&nbsp; <span style="color:#0ea5e9;font-weight:600">&#9644; FedPer</span> &nbsp;&nbsp; <span style="color:#6d28d9;font-weight:600">&#9644; Ditto</span></p>${csvg}</div>`;
                 }
+                // 2a. Client Label Distribution Stacked Bar Chart (Benign vs Malignant %, SCMoE-PFL Fig. 1a style)
+                {
+                    const DW = 560, DH = 190, dp = { l: 46, r: 20, t: 20, b: 36 };
+                    const dpw = DW - dp.l - dp.r, dph = DH - dp.t - dp.b;
+                    const dy = v => dp.t + dph - (v / 100) * dph;
+                    let dsvg = `<svg viewBox="0 0 ${DW} ${DH}" style="width:100%;max-width:580px;display:block;margin:8px auto">`;
+                    [0, 25, 50, 75, 100].forEach(y => {
+                        dsvg += `<line x1="${dp.l}" y1="${dy(y)}" x2="${DW - dp.r}" y2="${dy(y)}" stroke="#e5e7eb" stroke-width="1"/><text x="${dp.l - 8}" y="${dy(y) + 4}" text-anchor="end" font-size="10" fill="#6b7280">${y}%</text>`;
+                    });
+                    [{ name: 'Site S1 (HAM)', mal: 18.5 }, { name: 'Site S2 (BCN)', mal: 59.9 }, { name: 'Site S3 (MSK)', mal: 19.0 }].forEach((s, i) => {
+                        const gx = dp.l + (i + 0.5) * (dpw / 3), bw = 56, bx = gx - bw / 2;
+                        const ben = 100 - s.mal;
+                        const hBen = dph - (dy(ben) - dp.t), hMal = dph - (dy(s.mal) - dp.t);
+                        dsvg += `<rect x="${bx}" y="${dy(100)}" width="${bw}" height="${hMal}" fill="#7c3aed" rx="2"/>`;
+                        dsvg += `<rect x="${bx}" y="${dy(ben)}" width="${bw}" height="${hBen}" fill="#cbd5e1" rx="2"/>`;
+                        dsvg += `<text x="${gx}" y="${dy(100 - s.mal / 2) + 4}" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">${s.mal.toFixed(1)}%</text>`;
+                        dsvg += `<text x="${gx}" y="${dy(ben / 2) + 4}" text-anchor="middle" font-size="10" fill="#1e293b" font-weight="600">${ben.toFixed(1)}%</text>`;
+                        dsvg += `<text x="${gx}" y="${DH - 10}" text-anchor="middle" font-size="11" fill="#1f2937" font-weight="600">${s.name}</text>`;
+                    });
+                    dsvg += '</svg>';
+                    h += `<div class="card"><h2>Client Label Distribution (Non-IID Heterogeneity)</h2><p class="sub"><span style="color:#7c3aed;font-weight:600">&#9632; Malignant (%)</span> &nbsp;&nbsp; <span style="color:#64748b;font-weight:600">&#9632; Benign (%)</span> &mdash; Site S2 (BCN) has ~3.2&times; higher malignancy rate than S1 and S3.</p>${dsvg}</div>`;
+                }
                 // 2. Grouped Bar Chart: Per-Site Accuracy (S1 vs S2 vs S3)
                 const barMethods = EV.convnext_v4.slice(0, 3);
                 if (barMethods.length === 3) {
@@ -1026,11 +1048,12 @@ ${[0, 1].map(sd => A(sd) ? `<div class="metric"><div class="l"><span class="tip"
                     h += `<div class="card"><h2>Per-Site Accuracy Breakdown: S1 vs. S2 vs. S3 (ConvNeXt-Tiny)</h2><p class="sub"><span style="color:#94a3b8;font-weight:600">&#9632; FedAvg</span> &nbsp;&nbsp; <span style="color:#0ea5e9;font-weight:600">&#9632; FedPer</span> &nbsp;&nbsp; <span style="color:#6d28d9;font-weight:600">&#9632; Ditto</span></p>${bsvg}</div>`;
                 }
                 // 3. Communication & Compute Cost Table + 4. Ablation Summary Table
-                h += `<div class="card"><h2>Communication &amp; Compute Cost Summary</h2><div class="scroll"><table><tr><th class="l">backbone</th><th class="l">method</th><th>resolution</th><th>rounds &times; epochs</th><th>shared params / round</th><th>CPU wall-clock time</th></tr>
-                <tr><td class="l">ResNet-18</td><td class="l">FedAvg / FedPer / Ditto</td><td>128&times;128</td><td>8 &times; 1</td><td>~44.7 MB</td><td>~20&ndash;45 min</td></tr>
-                <tr><td class="l">ConvNeXt-Tiny</td><td class="l">FedAvg / Ditto</td><td>160&times;160</td><td>15 &times; 1</td><td>~111.3 MB</td><td>5h 13m (combined)</td></tr>
-                <tr><td class="l">ConvNeXt-Tiny</td><td class="l">FedPer</td><td>160&times;160</td><td>15 &times; 1</td><td>~111.2 MB</td><td>1h 41m</td></tr>
-                <tr><td class="l">ConvNeXt-Tiny</td><td class="l">FedAvg + Ditto (Aug)</td><td>160&times;160</td><td>20 &times; 2</td><td>~111.3 MB</td><td>13h 33m (combined)</td></tr>
+                h += `<div class="card"><h2>Communication &amp; Compute Cost Summary</h2><div class="scroll"><table><tr><th class="l">backbone</th><th class="l">method</th><th>resolution</th><th>rounds &times; epochs</th><th>shared params / round</th><th>CPU / GPU wall-clock</th><th>inference speed</th></tr>
+                <tr><td class="l">ResNet-18</td><td class="l">FedAvg / FedPer / Ditto</td><td>128&times;128</td><td>8 &times; 1</td><td>~44.7 MB</td><td>~20&ndash;45 min (CPU)</td><td>17.51 ms/img (CPU)</td></tr>
+                <tr><td class="l">ConvNeXt-Tiny</td><td class="l">FedAvg / Ditto</td><td>160&times;160</td><td>15 &times; 1</td><td>~111.3 MB</td><td>5h 13m (CPU, combined)</td><td>58.01 ms/img (CPU)</td></tr>
+                <tr><td class="l">ConvNeXt-Tiny</td><td class="l">FedPer</td><td>160&times;160</td><td>15 &times; 1</td><td>~111.2 MB</td><td>1h 41m (CPU)</td><td>58.01 ms/img (CPU)</td></tr>
+                <tr><td class="l">ConvNeXt-Tiny</td><td class="l">FedAvg + Ditto (Aug)</td><td>160&times;160</td><td>20 &times; 2</td><td>~111.3 MB</td><td>13h 33m (CPU, combined)</td><td>58.01 ms/img (CPU)</td></tr>
+                <tr class="sel"><td class="l"><b>ConvNeXt-Tiny (GPU)</b></td><td class="l"><b>FedAvg / FedPer / Ditto</b></td><td>224&times;224</td><td>15 &times; 1</td><td>~111.3 MB</td><td>~45&ndash;108 min (RTX 4060)</td><td><b>13.19 ms/img (GPU)</b></td></tr>
                 </table></div></div>`;
                 h += `<div class="card"><h2>Backbone &amp; Augmentation Ablation Summary</h2><div class="scroll"><table><tr><th class="l">configuration</th><th>mean Acc</th><th>&Delta; Acc vs. ResNet-18</th><th>mean ROC-AUC</th><th>&Delta; AUC vs. ResNet-18</th></tr>
                 <tr><td class="l">ResNet-18 (128px, 8r &times; 1ep) &mdash; Ditto</td><td>77.36%</td><td>&mdash;</td><td>79.39%</td><td>&mdash;</td></tr>
@@ -1072,6 +1095,13 @@ ${[0, 1].map(sd => A(sd) ? `<div class="metric"><div class="l"><span class="tip"
                     });
                     h += '</table></div></div>';
                 }
+            }
+            if (EV && EV.convnext_v5 && EV.convnext_v5.length) {
+                h += `<div class="card"><h2>Full-Dataset GPU Upgrade: ConvNeXt-Tiny (224&times;224, RTX 4060)</h2><p class="sub">Full ISIC 2019 dataset at native 224&times;224 resolution (<code>results_v5/</code>); all ResNet-18 and 160px ConvNeXt-Tiny results remain intact above.</p><div class="scroll"><table><tr><th class="l">ConvNeXt-Tiny (224px GPU)</th><th>S1 Acc</th><th>S2 Acc</th><th>S3 Acc</th><th>Mean Acc</th><th>Mean Bal Acc</th><th>Mean ROC-AUC</th></tr>`;
+                EV.convnext_v5.forEach(m => {
+                    h += `<tr class="${m.method.startsWith('FedAvg') ? 'sel' : ''}"><td class="l"><b>${m.method}</b></td><td>${(m.s1_acc*100).toFixed(2)}%</td><td>${(m.s2_acc*100).toFixed(2)}%</td><td>${(m.s3_acc*100).toFixed(2)}%</td><td><b>${(m.mean_acc*100).toFixed(2)}%</b></td><td>${(m.mean_bacc*100).toFixed(2)}%</td><td><b>${(m.mean_auc*100).toFixed(2)}%</b></td></tr>`;
+                });
+                h += '</table></div></div>';
             }
             $('#t7').innerHTML = h;
         }

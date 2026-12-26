@@ -28,7 +28,10 @@ GLOBAL_MODELS = {"baseline (FedAvg + S6 client)": "results_v1/runs_s6client/feda
                  "control (FedAvg, no S6 client)": "results_v1/runs/fedavg_seed0/models/global.pt",
                  "[ConvNeXt-Tiny] FedAvg (160px)": "results_v4/runs/fedavg_seed0/models/global.pt",
                  "[ConvNeXt-Tiny] FedPer S1 (160px)": "results_v4/runs/fedper_seed0/models/client_S1.pt",
-                 "[ConvNeXt-Tiny] Ditto S1 (160px)": "results_v4/runs/ditto_seed0/models/client_S1.pt"}
+                 "[ConvNeXt-Tiny] Ditto S1 (160px)": "results_v4/runs/ditto_seed0/models/client_S1.pt",
+                 "[ConvNeXt-Tiny 224px GPU] FedAvg": "results_v5/runs/fedavg_seed0/models/global.pt",
+                 "[ConvNeXt-Tiny 224px GPU] FedPer S1": "results_v5/runs/fedper_seed0/models/client_S1.pt",
+                 "[ConvNeXt-Tiny 224px GPU] Ditto S1": "results_v5/runs/ditto_seed0/models/client_S1.pt"}
 _models = {}
 
 
@@ -397,7 +400,26 @@ def evaluation():
         if hp.exists():
             v4_curves[label] = [float(r["mean_val_auc"]) * 100 for r in csv.DictReader(open(hp))]
     convnext_extra = jload("results_v4/convnext_extra_metrics.json") or {}
-    return {"entries": E, "selection": sel, "fl_metrics": fl_m, "convnext_v4": convnext_v4, "v4_curves": v4_curves, "convnext_extra": convnext_extra}
+    convnext_v5 = []
+    for label, path in [
+        ("FedAvg (224px GPU)", "results_v5/runs/fedavg_seed0/metrics.json"),
+        ("FedPer (224px GPU)", "results_v5/runs/fedper_seed0/metrics.json"),
+        ("Ditto (224px GPU)", "results_v5/runs/ditto_seed0/metrics.json"),
+    ]:
+        mj = jload(path)
+        if not mj:
+            continue
+        bc = mj.get("by_client", {})
+        sites = [bc[s]["test_by_site"][s] for s in ("S1", "S2", "S3") if s in bc and s in bc[s].get("test_by_site", {})]
+        if len(sites) == 3:
+            convnext_v5.append({
+                "method": label,
+                "s1_acc": sites[0]["accuracy"], "s2_acc": sites[1]["accuracy"], "s3_acc": sites[2]["accuracy"],
+                "mean_acc": float(np.mean([x["accuracy"] for x in sites])),
+                "mean_bacc": float(np.mean([x["balanced_accuracy"] for x in sites])),
+                "mean_auc": float(np.mean([x["auc"] for x in sites])),
+            })
+    return {"entries": E, "selection": sel, "fl_metrics": fl_m, "convnext_v4": convnext_v4, "convnext_v5": convnext_v5, "v4_curves": v4_curves, "convnext_extra": convnext_extra}
 
 
 ARMS = [("Baseline FedAvg (+S6 client)", "baseline (FedAvg+S6)"), ("Prediction-only consistency", "pred-only SC"), ("Whole-map explanation consistency", "whole-map-expl. SC"),
