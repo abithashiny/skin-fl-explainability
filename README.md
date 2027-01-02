@@ -69,6 +69,14 @@ All three experimental studies were conducted at CPU demo scale (`128x128` px, ~
      - `FedPer`: **81.56%** mean acc / **87.47%** ROC-AUC (`S1: 89.85%`, `S2: 73.77%`, `S3: 81.05%`)
      - `Ditto`: **81.58%** mean acc / **87.90%** ROC-AUC (`S1: 90.18%`, `S2: 74.64%`, `S3: 79.91%`, peak val AUC **90.53%**)
 
+6. **Q1 Journal Revision — Stages 1–3 Completed** (`scripts/run_q1_stage{1,2,3}.py`, `scripts/analyze_q1_stage{1,2}.py`)
+   - **Stage 1 (Matched Control & Reversed-Association, 200 runs, 10 paired seeds):**
+     - All 4 methods (`FedAvg`, `FedPer`, `FedBN`, `Ditto`) show highly significant artifact transfer vs. the matched ruler-free `S6` control (**exact sign-flip `p = 0.0020`** on every method), cleanly flip sign under reversed association (`p1=0.2, p0=0.8`), and achieve **`72.4%–96.6%` closure** under AUG (`results_q1_stage1/summary_table.csv`).
+   - **Stage 2 (Dose–Response Sweeps, 54 runs):**
+     - Strong monotonic dose–response (`ΔP ~ client_weight × Δ`): **slope `+1.4492` (95% CI `[+0.8855, +2.2088]`), Spearman `ρ = +0.9259` (`p = 3.19e-17`)** across association strength, ruler thickness/contrast/edge, client aggregation weight, multi-client (`S6+S3`), and lesion-disjoint `S1a`/`S1b` splits (`results_q1_stage2/summary.json`).
+   - **Stage 3 (Stronger `224×224` AMP + Cosine LR Setup, 15 runs):**
+     - Clean-only validation selection across **EfficientNet-B0** (BatchNorm + `FedBN`) and **ConvNeXt-Tiny** (LayerNorm + `FedLN`) achieves **`0.9070` clean val AUC** and **`84.20%` mean test accuracy** (`ConvNeXt-Tiny FedAvg matched`), with AUG closing ruler shift across both normalization families (`results_q1_stage3/stage3_summary.csv`).
+
 For explicit scope limits and unsupported claims, see [final_status.md](reports/final_status.md).
 
 ---
