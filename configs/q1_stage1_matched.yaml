@@ -1,0 +1,44 @@
+# ---------------------------------------------------------------------------------------------
+# Q1 Revision - Stage 1: Matched Control, Reversed-Association & Multi-Seed Causal Experiment
+# Strictly isolated from existing results_v1/..results_v5/ and demo/.
+# Reuses read-only cache_v1_128 and results_v1/module4 (lesion-grouped splits 0..9).
+# ---------------------------------------------------------------------------------------------
+project:
+  name: q1_stage1_matched
+  source_results_dir: results_v1     # read-only source of module4/site_membership.csv & splits.csv
+  results_dir: results_q1_stage1     # ALL Stage 1 outputs go here
+  cache_dir: cache_v1_128
+
+model:
+  backbone: resnet18
+  pretrained: true
+  site_dim: 8
+
+artifact:
+  site: S6
+  kind: ruler
+  p_malignant: 0.8
+  p_benign: 0.2
+  seed: 0
+
+fl:
+  base_clients: [S1, S2, S3]
+  artifact_client: S6
+  rounds: 8
+  local_epochs: 1
+  lr: 1.0e-4
+  weight_decay: 1.0e-4
+  batch_size: 32
+  ditto_mu: 0.1
+  ditto_local_epochs: 1
+  num_workers: 0
+
+stage1:
+  methods: [fedavg, fedper, fedbn, ditto]
+  arms: [baseline, matched, no_s6, aug, reversed]
+  split_seeds: [0, 1, 2, 3, 4]
+  train_seeds: [100, 101]
+  # Selection on clean validation AUC (no ruler on validation images) avoids selection bias across arms
+  select_on_clean_val: true
+  # Save per-image predictions for both best clean-val round and final round
+  eval_conditions: [planted, none, flipped]
